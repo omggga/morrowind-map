@@ -18,12 +18,15 @@ from pathlib import Path
 from typing import Any
 
 from tools.land_renderer.terrain import RgbaImage, encode_webp
+from tools.land_renderer.tiles import TES3_CELL_SIZE
+from tools.openmw_renderer import production
 from tools.openmw_renderer.images import pixel_difference, seam_overlap
 from tools.openmw_renderer.production import (
     DATASET_ID,
     DEFAULT_PRODUCTION_IMAGE,
     GUTTER_PIXELS,
     NATIVE_ZOOM,
+    NativeTarget,
     OPENMW_COMMIT,
     ProductionProvenance,
     RAW_PIXELS,
@@ -885,9 +888,9 @@ def _validate_completed_artifacts(
             if artifact.get(key) != value:
                 raise ValueError(f"Checkpoint artifact {tile} {key} mismatch")
         cell = artifact.get("cell")
-        if not isinstance(cell, list) or len(cell) != 2:
+        if not isinstance(cell, list) or len(cell) != 2 or not all(type(v) is int for v in cell):
             raise ValueError(f"Checkpoint artifact {tile} has invalid cell")
-        if native_tile_for_cell((int(cell[0]), int(cell[1]))) != tile:
+        if cell_for_native_tile(tile) != tuple(cell):
             raise ValueError(f"Checkpoint artifact {tile} cell does not round-trip")
         total_bytes += int(entry["bytes"])
         seen.add(tile)
@@ -943,7 +946,10 @@ def audit_state_and_migrations(
     rebuilt_plan = plan_report(cells)
     if plan != rebuilt_plan:
         raise ValueError("Production plan does not recompute exactly")
-    if len(cells) != EXPECTED_NATIVE_TILES or len(shard_keys) != EXPECTED_SHARDS:
+    if (
+        len(cells) * production.NATIVE_TILES_PER_CELL**2 != EXPECTED_NATIVE_TILES
+        or len(shard_keys) != EXPECTED_SHARDS
+    ):
         raise ValueError("Production plan size does not match the pinned scope")
 
     inventory_by_tile = {
@@ -953,7 +959,7 @@ def audit_state_and_migrations(
     native_inventory = {
         tile: entry for tile, entry in inventory_by_tile.items() if tile.z == NATIVE_ZOOM
     }
-    if set(native_inventory) != {native_tile_for_cell(cell) for cell in cells}:
+    if set(native_inventory) != {tile for cell in cells for tile in production.native_tiles_for_cell(cell)}:
         raise ValueError("Native inventory does not match the production plan")
     render_inventory_by_tile = (
         {
@@ -1121,7 +1127,7 @@ def audit_state_and_migrations(
         {
             "passes": True,
             "planFingerprint": inventory.plan_fingerprint,
-            "targetCount": len(cells),
+            "targetCount": len(native_inventory),
             "shardCount": len(shard_keys),
             "checkpointSha256": _sha256_bytes(checkpoint_bytes),
             "checkpointArtifacts": completed_count,
@@ -1141,14 +1147,16 @@ def audit_state_and_migrations(
 
 def _expected_target(cell: tuple[int, int]) -> dict[str, int]:
     tile = native_tile_for_cell(cell)
-    center_x = cell[0] * 8192 + 4096
-    center_y = cell[1] * 8192 + 4096
-    half = RAW_PIXELS * 16 // 2
+    cell_size = int(TES3_CELL_SIZE)
+    center_x = cell[0] * cell_size + cell_size // 2
+    center_y = cell[1] * cell_size + cell_size // 2
+    world_units = RAW_PIXELS * cell_size // production.CELL_PIXELS
+    half = world_units // 2
     return {
         "cell_x": cell[0],
         "cell_y": cell[1],
         "pixels": RAW_PIXELS,
-        "world_units": RAW_PIXELS * 16,
+        "world_units": world_units,
         "center_x": center_x,
         "center_y": center_y,
         "min_x": center_x - half,
@@ -1188,7 +1196,10 @@ def _validate_target_markers(
                     f"{item[field]} != {expected_text}"
                 )
             if field in _COORDINATE_FIELDS:
-                maximum_log_rounding = max(maximum_log_rounding, abs(float(item[field]) - expected) / 16)
+                units_per_pixel = TES3_CELL_SIZE / production.CELL_PIXELS
+                maximum_log_rounding = max(
+                    maximum_log_rounding, abs(float(item[field]) - expected) / units_per_pixel
+                )
     return maximum_log_rounding
 
 def audit_runtime(
@@ -1313,7 +1324,10 @@ def audit_runtime(
         target_count += len(expected_cells)
         if progress is not None and (index == total or index % 25 == 0):
             progress(f"[audit:runtime {index}/{total}]")
-    if len(normalized_build_hashes) != 1 or target_count != EXPECTED_NATIVE_TILES:
+    if (
+        len(normalized_build_hashes) != 1
+        or target_count * production.NATIVE_TILES_PER_CELL**2 != EXPECTED_NATIVE_TILES
+    ):
         raise ValueError("Runtime build/target evidence is not uniform and complete")
     return {
         "passes": True,
@@ -1648,9 +1662,23 @@ def _canonical_raw_completion(
     rendered: int,
     skipped: int,
 ) -> dict[str, int]:
-    if target_cells <= 0 or rendered < 0 or skipped < 0 or rendered + skipped != target_cells:
+    target_tiles = target_cells * production.NATIVE_TILES_PER_CELL**2
+    if target_cells <= 0 or rendered < 0 or skipped < 0 or rendered + skipped != target_tiles:
         raise ValueError("Raw-probe render completion does not cover every target cell")
     return {"targetCells": target_cells, "completedCells": target_cells}
+
+
+def _raw_probe_window(raw: RgbaImage, target: NativeTarget) -> RgbaImage:
+    """Keep the selected tile and its gutters within the whole cell capture."""
+    if production.NATIVE_TILES_PER_CELL == 1:
+        return raw
+    origin = native_tile_for_cell(target.cell)
+    # Raw images already include a gutter at the top and left of the cell.
+    # The window must start at the outer gutter, not at the first tile pixel.
+    x = (target.tile.x - origin.x) * TILE_PIXELS
+    y = (target.tile.y - origin.y) * TILE_PIXELS
+    size = TILE_PIXELS + 2 * GUTTER_PIXELS
+    return raw.crop(x, y, size, size)
 
 
 def audit_raw_probes(
@@ -1752,12 +1780,18 @@ def audit_raw_probes(
     for index, (selected_record, adjacency) in enumerate(
         zip(selected, adjacencies, strict=True), start=1
     ):
-        first_raw_path = raw_root / "raw" / adjacency.first.relative_path.with_suffix(".png")
-        second_raw_path = raw_root / "raw" / adjacency.second.relative_path.with_suffix(".png")
+        first_target = NativeTarget(cell_for_native_tile(adjacency.first), adjacency.first)
+        second_target = NativeTarget(cell_for_native_tile(adjacency.second), adjacency.second)
+        first_raw_path = _raw_path(raw_root, first_target)
+        second_raw_path = _raw_path(raw_root, second_target)
         if not first_raw_path.is_file() or not second_raw_path.is_file():
             raise FileNotFoundError(f"Raw probe output is missing for {adjacency.identifier}")
-        first_raw = _decode_rgba(first_raw_path, pixels=RAW_PIXELS, magick=magick)
-        second_raw = _decode_rgba(second_raw_path, pixels=RAW_PIXELS, magick=magick)
+        first_raw = _raw_probe_window(
+            _decode_rgba(first_raw_path, pixels=RAW_PIXELS, magick=magick), first_target
+        )
+        second_raw = _raw_probe_window(
+            _decode_rgba(second_raw_path, pixels=RAW_PIXELS, magick=magick), second_target
+        )
         overlap_pixels = GUTTER_PIXELS * 2
         native_pixels = first_raw.width - overlap_pixels
         if adjacency.direction == "east":
@@ -1797,7 +1831,7 @@ def audit_raw_probes(
             <= CROSS_SHARD_HARD_FRACTION_MAX
         )
         first_repeat = _repeat_result(
-            process_raw_master(first_raw_path, magick=magick),
+            process_raw_master(first_raw_path, magick=magick, tile=adjacency.first),
             _decode_rgba(
                 production_root / "tiles" / adjacency.first.relative_path,
                 pixels=TILE_PIXELS,
@@ -1806,7 +1840,7 @@ def audit_raw_probes(
             ignored_border_sides=stabilized_sides[adjacency.first],
         )
         second_repeat = _repeat_result(
-            process_raw_master(second_raw_path, magick=magick),
+            process_raw_master(second_raw_path, magick=magick, tile=adjacency.second),
             _decode_rgba(
                 production_root / "tiles" / adjacency.second.relative_path,
                 pixels=TILE_PIXELS,
@@ -1828,8 +1862,8 @@ def audit_raw_probes(
             {
                 "id": adjacency.identifier,
                 "cells": [
-                    list(cell_for_native_tile(adjacency.first)),
-                    list(cell_for_native_tile(adjacency.second)),
+                    list(first_target.cell),
+                    list(second_target.cell),
                 ],
                 "overlap": {
                     "passes": overlap_passes,
@@ -2061,7 +2095,7 @@ def _load_reusable_report(
         or runtime.get("passes") is not True
         or runtime.get("shards") != EXPECTED_SHARDS
         or runtime.get("resourceReports") != EXPECTED_SHARDS
-        or runtime.get("targetMarkers") != EXPECTED_NATIVE_TILES
+        or runtime.get("targetMarkers") != EXPECTED_NATIVE_TILES // production.NATIVE_TILES_PER_CELL**2
         or runtime.get("actionableMissingResources") != 0
         or runtime.get("maximumCoordinateErrorPixels") != 0.0
         or runtime.get("openmwCommit") != OPENMW_COMMIT
@@ -2311,7 +2345,8 @@ def _run_full_audit_from_snapshot(
     else:
         pyramid_gate = dict(previous["gates"]["pyramidDerivation"])
         if progress is not None:
-            progress("[audit:pyramid reused 1480/1480]")
+            parents = expected_scope["lowerZoomTiles"]
+            progress(f"[audit:pyramid reused {parents}/{parents}]")
     seam_records, seam_gate = audit_seams(edges, progress=progress)
     seams_path = audit_root / "seams.ndjson"
     _write_ndjson(seams_path, seam_records)
@@ -2325,7 +2360,7 @@ def _run_full_audit_from_snapshot(
     else:
         runtime_gate = dict(previous["gates"]["runtimeResourcesCoordinates"])
         if progress is not None:
-            progress("[audit:runtime reused 492/492]")
+            progress(f"[audit:runtime reused {EXPECTED_SHARDS}/{EXPECTED_SHARDS}]")
 
     if skip_raw_probes:
         raw_gate: dict[str, object] = {
@@ -2402,8 +2437,11 @@ def _run_full_audit_from_snapshot(
         "artifacts": artifacts,
         "contactSheet": contact,
         "limitations": [
-            "The 32px raw gutters are retained only for the deterministic raw-probe sample, not all 492 production shards.",
-            "Every final adjacency is audited; raw duplicate-gutter equality is re-rendered for 16 deterministic cross-shard controls, with receipt-bound one-pixel release repair required for any source mismatch.",
+            f"Only the raw probe sample retains the {GUTTER_PIXELS}px gutters on each side. "
+            f"The production run covers {EXPECTED_SHARDS} shards.",
+            f"Every final adjacency is audited. The raw overlap check samples "
+            f"{expected_scope['rawCrossShardProbes']} deterministic cross-shard boundaries. "
+            "Any source mismatch requires a one-pixel repair recorded in the release receipt.",
         ],
         "passes": passes,
     }

@@ -1,6 +1,6 @@
 # Rendering maps locally
 
-Use this workflow to rebuild Original GOTY HD, prepare a new Tamriel Rebuilt, Project Cyrodiil, Home of the Nords or Lyithdonea release,
+Use this workflow to rebuild Original GOTY HD, prepare a new Tamriel Rebuilt, Project Cyrodiil, Home of the Nords, Lyithdonea or Sea of Destiny release,
 or review different rendering settings. It reuses the existing renderer, catalog,
 quality-audit, and dataset tools. Rendering produces an isolated candidate first;
 it does not modify the website or the tracked active dataset.
@@ -12,7 +12,7 @@ Use Linux or macOS with the Unix shell and tool versions listed in the
 rendering support is still in development; Docker alone does not make the host
 Python tools compatible with Windows.
 
-Follow [README.md](../README.md) to install dependencies and run `pnpm datasets:download` to restore all five active maps from their pinned product release. Candidates preserve all active maps, so a single-map rerender also needs the other maps' prepared baselines. Install Chromium for candidate browser checks:
+Follow [README.md](../README.md) to install dependencies and run `pnpm datasets:download` to restore all six active maps from their pinned product release. Candidates preserve all active maps, so a single-map rerender also needs the other maps' prepared baselines. Install Chromium for candidate browser checks:
 
 ```bash
 pnpm exec playwright install chromium
@@ -33,7 +33,7 @@ a sufficient estimate of the required free space.
 ## Input directory
 
 Obtain the English GOTY base files from your own game installation and matching Tamriel
-Data / OAAB Data / Tamriel Rebuilt / Project Cyrodiil / Home of the Nords / Lyithdonea releases from their authors. Extract the contents into this layout:
+Data / OAAB Data / Tamriel Rebuilt / Project Cyrodiil / Home of the Nords / Lyithdonea / Sea of Destiny releases from their authors. Extract the contents into this layout:
 
 ```text
 local-data/
@@ -81,6 +81,12 @@ local-data/
         meshes/
         textures/
         ...all other Core files...
+    sea-of-destiny/
+      00 Core/
+        PMR - Sea of Destiny 1.1 (fixed).esp
+        Meshes/
+        Textures/
+        ...all other main archive files...
   render/
     ...generated profiles, locks, logs, checkpoints, and candidates...
 ```
@@ -115,11 +121,11 @@ Only validated ready WebP renders and runtime JSON/metadata may be contributed.
 ## Commands
 
 Run commands from the repository root. The target is `original`, `tamriel-rebuilt`,
-`project-cyrodiil`, `home-of-nords`, `azurian-isles`, or `all`; check/build/smoke default to `all`.
+`project-cyrodiil`, `home-of-nords`, `azurian-isles`, `sea-of-destiny`, or `all`; check/build/smoke default to `all`.
 
 | Command | Result |
 | --- | --- |
-| `pnpm render:check all` | Validate all five input sets and report identities without building or rendering |
+| `pnpm render:check all` | Validate all six input sets and report identities without building or rendering |
 | `pnpm render:build all` | Check inputs and build/reuse the renderer images |
 | `pnpm render:smoke original` | Render and validate the Original sample |
 | `pnpm render:smoke tamriel-rebuilt` | Render every configured TR smoke control |
@@ -136,7 +142,10 @@ Run commands from the repository root. The target is `original`, `tamriel-rebuil
 | `pnpm render:check azurian-isles` | Check Lyithdonea, OAAB and Tamriel Data inputs and dependencies |
 | `pnpm render:smoke azurian-isles` | Render Azura, Isles of Dusk and Bnay controls |
 | `pnpm render:azurian-isles` | Render, audit and prepare Lyithdonea; preserve all other active maps |
-| `pnpm render:all` | Rebuild Original, TR, Cyrodiil, Skyrim and Lyithdonea in order, composing one candidate |
+| `pnpm render:check sea-of-destiny` | Check the GOTY masters and the PMR plugin and assets |
+| `pnpm render:smoke sea-of-destiny` | Render Regar, Eldvkin Keep and DaggerSoul |
+| `pnpm render:sea-of-destiny` | Prepare the archipelago and preserve all other active maps |
+| `pnpm render:all` | Rebuild all six maps in order, composing one candidate |
 
 `build`, `smoke`, and full render commands ensure the required images are available.
 Verified renderer images are reused when their source and base-image identities match.
@@ -342,9 +351,41 @@ The initial mod hash pins the clean Nexus 0.3.1 ESM, which matches the author's
 GitHub `0.3.1` tag. Update this pin only after validating a complete new release. Master-size exceptions cover exact dependency
 versions and byte counts, and never permit damaged or truncated plugins.
 
+## Sea of Destiny
+
+Use the main file **PMR - Sea of Destiny 1.1c (with SoD Complete)** from
+[Nexus Mods](https://www.nexusmods.com/morrowind/mods/51875?tab=files).
+Extract the whole archive into `local-data/inputs/sea-of-destiny/00 Core/`.
+The plugin filename still says 1.1. The main download includes Frost Fall and
+uses the relocated archipelago. Optional plugins place the islands at different
+coordinates and must stay outside the Core directory.
+
+`config/sod-release.json` pins the ESP and the six GOTY inputs. The ESP loads
+after Morrowind, Tribunal and Bloodmoon without Tamriel Data or OAAB Data.
+Only its 154 LAND cells define coverage. The catalog excludes base-game
+destinations outside the archipelago.
+
+This profile alone requests `nativeZoom: 8`. OpenMW captures each cell at
+1024×1024 with a 16-pixel gutter on each side. Each capture supplies four
+512×512 XYZ tiles in north-west, north-east, south-west, south-east order.
+The pyramid contains 616 native tiles and 222 lower-level tiles. The audit
+checks the per-cell export against each selected tile and its gutter.
+Use a fresh work root when switching native resolutions.
+
+```bash
+pnpm render:check sea-of-destiny
+pnpm render:smoke sea-of-destiny
+pnpm render:sea-of-destiny --workers 2 --render-workers 2
+```
+
+The smoke controls sample Regar (−39, −30), Eldvkin Keep (−30, −30) and
+DaggerSoul (−33, −21). Review the candidate under
+`local-data/render/sea-of-destiny/candidate/apps/web/public` before adoption.
+Keep source archives and extracted files local.
+
 ## Release identity and future versions
 
-With an active TR, Cyrodiil, Home of the Nords or Lyithdonea profile, a local rebuild uses
+With an active TR, Cyrodiil, Home of the Nords, Lyithdonea or Sea of Destiny profile, a local rebuild uses
 `<active-datasetId>-local` and a newly
 derived snapshot. Its generated profile removes the published `adoptedSnapshotId`,
 normalizes source paths, and retains all pinned hashes and master-size exceptions.

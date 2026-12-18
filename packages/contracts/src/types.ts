@@ -8,7 +8,13 @@ export type DatasetSchemaVersion = typeof DATASET_SCHEMA_VERSION;
 export type Tes3ProjectionCode = typeof TES3_PROJECTION_CODE;
 export type Tes3CellSize = typeof TES3_CELL_SIZE;
 export type Locale = "en";
-export type MapKey = "original" | "tamriel-rebuilt" | "project-cyrodiil" | "home-of-nords" | "azurian-isles";
+export type MapKey =
+  | "original"
+  | "tamriel-rebuilt"
+  | "project-cyrodiil"
+  | "home-of-nords"
+  | "azurian-isles"
+  | "sea-of-destiny";
 export type DatasetReadiness = "placeholder" | "blocked" | "ready";
 export type LocaleStatus = "available" | "partial" | "planned" | "unavailable";
 export type RegionKind = "exterior" | "interior-inset";

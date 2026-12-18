@@ -566,7 +566,12 @@ class CatalogContractTests(unittest.TestCase):
         self.assertEqual(before_place["regionId"], "vvardenfell")
 
     def test_province_scope_keeps_dependency_doors_but_excludes_base_map_places(self) -> None:
-        for plugin_name, region in (("Cyr_Main.esm", "cyrodiil"), ("Sky_Main.esm", "skyrim"), ("MD_Azurian Isles.esm", "azurian-isles")):
+        for plugin_name, region in (
+            ("Cyr_Main.esm", "cyrodiil"),
+            ("Sky_Main.esm", "skyrim"),
+            ("MD_Azurian Isles.esm", "azurian-isles"),
+            ("PMR - Sea of Destiny 1.1 (fixed).esp", "sea-of-destiny"),
+        ):
             with self.subTest(region=region), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 base, patch = self._grouping_stack(root)

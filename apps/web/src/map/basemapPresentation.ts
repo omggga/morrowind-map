@@ -5,6 +5,7 @@ import TileState from 'ol/TileState.js';
 import { createTes3Resolutions } from './sparseTiles';
 
 export const BASEMAP_INITIAL_OVERSCALE = 1.1;
+const BASEMAP_OVERSCALE_START_ZOOM = 8;
 export const BASEMAP_MAX_VIEW_ZOOM = 9;
 export const BASEMAP_CONTRAST_FACTOR = 102 / 108;
 export const BASEMAP_BRIGHTNESS_FACTOR = 1.1;
@@ -18,14 +19,15 @@ export function createOverscaledViewResolutions(
   scale = BASEMAP_INITIAL_OVERSCALE,
 ): number[] {
   const resolutions = createTes3Resolutions(pyramid);
-  const finestResolution = resolutions.at(-1);
+  // Shared links use z7 as the base for z8 and z9 even when the XYZ grid has finer tiles.
+  const viewResolutions = resolutions.slice(0, BASEMAP_OVERSCALE_START_ZOOM);
+  const baseResolution = viewResolutions.at(-1);
 
-  if (finestResolution === undefined || !Number.isFinite(scale) || scale <= 1) {
+  if (baseResolution === undefined || !Number.isFinite(scale) || scale <= 1) {
     return resolutions;
   }
 
-  // Preserve existing zoom values and shared links, then magnify the finest tiles further.
-  const viewResolutions = [...resolutions, finestResolution / scale];
+  viewResolutions.push(baseResolution / scale);
   while (viewResolutions.length <= BASEMAP_MAX_VIEW_ZOOM) {
     viewResolutions.push(viewResolutions[viewResolutions.length - 1]! / 2);
   }

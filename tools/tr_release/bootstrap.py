@@ -224,7 +224,7 @@ def _runtime_profile(profile: Mapping[str, Any], lock: Mapping[str, Any]) -> Mod
     directories = _data_directories(profile)
     archives = _ordered_strings(profile, "fallbackArchives")
     content = _ordered_strings(profile, "contentFiles")
-    inventory_only = _ordered_strings(profile, "inventoryOnlyFiles")
+    inventory_only = parsed_profile.inventory_only_files
     expected_source = _require_mapping(lock.get("source"), "release lock source")
     expected_trees = {
         str(_require_mapping(item, "release lock data tree")["relativePath"]): {
@@ -418,6 +418,7 @@ def activate(profile: Mapping[str, Any], lock: Mapping[str, Any]) -> ActivatedRe
     sys.modules["tools.openmw_renderer.profile"] = _runtime_profile(profile, lock)
     production = importlib.import_module("tools.openmw_renderer.production")
     parsed = importlib.import_module("tools.tr_release.model").parse_profile(dict(profile))
+    production.configure_native_zoom(parsed.native_zoom)
     production.LAND_CONTENT_FILES = parsed.land_content_files
     production.DATASET_ID = dataset_id
     production.SNAPSHOT_ID = snapshot_id
@@ -426,6 +427,11 @@ def activate(profile: Mapping[str, Any], lock: Mapping[str, Any]) -> ActivatedRe
     production.DEFAULT_PRODUCTION_IMAGE = "morrowind-map-openmw:0.51.0-tr"
     production.POISON_WORLD_EXTENT = extent
     production.POISON_SONG_TILE_GRID = TileGrid(float(origin[0]), float(origin[1]))
+    resolutions = tuple(contract["resolutions"])
+    if set(tile_counts) != set(range(parsed.native_zoom + 1)) or resolutions != tuple(
+        production.POISON_SONG_TILE_GRID.units_per_pixel(z) for z in range(parsed.native_zoom + 1)
+    ):
+        raise ValueError("Renderer zooms or resolutions do not match the release profile")
     production.PRODUCTION_SOURCE_PATHS = tuple(
         dict.fromkeys(
             (*production.PRODUCTION_SOURCE_PATHS, *RELEASE_PRODUCTION_SOURCE_PATHS)
@@ -433,6 +439,7 @@ def activate(profile: Mapping[str, Any], lock: Mapping[str, Any]) -> ActivatedRe
     )
 
     publish = importlib.import_module("tools.openmw_renderer.publish")
+    publish.TILE_RESOLUTIONS = resolutions
     publish.TILE_PYRAMID_ID = f"{dataset_id}.basemap"
     publish.TILE_REGIONS = parsed.catalog_regions or _profile_regions(profile)
     publish.EXPECTED_TILE_COUNTS = tile_counts

@@ -17,6 +17,8 @@ PROVINCE_RELEASES = {
     "project-cyrodiil": ("pc", "project-cyrodiil-core", "Cyr_Main.esm", "cyr-main-esm", "cyrodiil"),
     "home-of-nords": ("shotn", "home-of-nords-core", "Sky_Main.esm", "sky-main-esm", "skyrim"),
     "azurian-isles": ("az", "azurian-isles-core", "MD_Azurian Isles.esm", "azurian-isles-esm", "azurian-isles"),
+    "sea-of-destiny": ("sod", "sea-of-destiny-core", "PMR - Sea of Destiny 1.1 (fixed).esp",
+                       "sea-of-destiny-esp", "sea-of-destiny"),
 }
 DATA_DIRECTORY_IDS = ("base-game", "tamriel-data", "tamriel-rebuilt-core")
 FALLBACK_ARCHIVES = ("Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa")
@@ -191,6 +193,7 @@ class ReleaseProfile:
     master_size_exceptions: tuple[MasterSizeException, ...]
     smoke_centers: tuple[SmokeCenter, ...]
     adopted_snapshot_id: str | None = None
+    native_zoom: int = NATIVE_ZOOM
 
     @property
     def snapshot_prefix(self) -> str:
@@ -250,6 +253,8 @@ class ReleaseProfile:
             ],
             "smokeCenters": [item.to_dict() for item in self.smoke_centers],
         }
+        if self.native_zoom != NATIVE_ZOOM:
+            result["nativeZoom"] = self.native_zoom
         if include_adopted_snapshot and self.adopted_snapshot_id is not None:
             result["adoptedSnapshotId"] = self.adopted_snapshot_id
         return result
@@ -587,7 +592,7 @@ def parse_profile(value: object) -> ReleaseProfile:
             "masterSizeExceptions",
             "smokeCenters",
         },
-        optional={"adoptedSnapshotId"},
+        optional={"adoptedSnapshotId", "nativeZoom"},
     )
     if isinstance(root["schemaVersion"], bool) or root["schemaVersion"] != SCHEMA_VERSION:
         raise ProfileError(f"schemaVersion must be {SCHEMA_VERSION}")
@@ -595,6 +600,9 @@ def parse_profile(value: object) -> ReleaseProfile:
     map_key = root["mapKey"]
     if map_key not in (MAP_KEY, *PROVINCE_RELEASES):
         raise ProfileError("mapKey must identify a supported release")
+    native_zoom = _positive_int(root.get("nativeZoom", NATIVE_ZOOM), "nativeZoom")
+    if native_zoom != NATIVE_ZOOM and not (map_key == "sea-of-destiny" and native_zoom == 8):
+        raise ProfileError("nativeZoom must be 7, or 8 for Sea of Destiny")
     directory_ids = DATA_DIRECTORY_IDS
     content_order = CONTENT_FILES
     inventory_order = INVENTORY_ONLY_FILES
@@ -605,7 +613,12 @@ def parse_profile(value: object) -> ReleaseProfile:
         content_order = (*CONTENT_FILES[:4], plugin_name)
         inventory_order = INVENTORY_ONLY_FILES[:1]
         input_layout = (*INPUT_LAYOUT[:8], (input_id, directory_id, plugin_name))
-        if map_key == "azurian-isles":
+        if map_key == "sea-of-destiny":
+            directory_ids = ("base-game", directory_id)
+            content_order = (*CONTENT_FILES[:3], plugin_name)
+            inventory_order = ()
+            input_layout = (*INPUT_LAYOUT[:6], (input_id, directory_id, plugin_name))
+        elif map_key == "azurian-isles":
             directory_ids = (*DATA_DIRECTORY_IDS[:2], "oaab-data", directory_id)
             content_order = (*CONTENT_FILES[:3], "OAAB_Data.esm", "Tamriel_Data.esm", plugin_name)
             input_layout = (*INPUT_LAYOUT[:8], ("oaab-data-esm", "oaab-data", "OAAB_Data.esm"),
@@ -864,6 +877,7 @@ def parse_profile(value: object) -> ReleaseProfile:
         tuple(exceptions),
         tuple(smoke_centers),
         adopted,
+        native_zoom,
     )
 
 
@@ -1094,11 +1108,15 @@ def derive_land_topology(
     max_y = max(item[1] for item in cells)
     extent = (min_x * cell_size, min_y * cell_size, (max_x + 1) * cell_size, (max_y + 1) * cell_size)
     origin = (extent[0], extent[3])
-    native_by_cell = {
-        cell: (cell[0] - min_x, max_y - cell[1])
+    # One TES3 cell spans one z7 tile, or a 2×2 block of z8 tiles.
+    tiles_per_side = 2 if native_zoom == 8 else 1
+    cell_by_native = {
+        ((cell[0] - min_x) * tiles_per_side + dx, (max_y - cell[1]) * tiles_per_side + dy): cell
         for cell in cells
+        for dy in range(tiles_per_side)
+        for dx in range(tiles_per_side)
     }
-    tiles_by_zoom: dict[int, set[tuple[int, int]]] = {native_zoom: set(native_by_cell.values())}
+    tiles_by_zoom: dict[int, set[tuple[int, int]]] = {native_zoom: set(cell_by_native)}
     for zoom in range(native_zoom - 1, -1, -1):
         divisor = 1 << (native_zoom - zoom)
         tiles_by_zoom[zoom] = {
@@ -1114,7 +1132,6 @@ def derive_land_topology(
         zooms.append(ZoomTopology(zoom, len(tiles_by_zoom[zoom]), east, north))
         if zoom == native_zoom:
             native_adjacencies = adjacency_records
-    cell_by_native = {tile: cell for cell, tile in native_by_cell.items()}
     cross_shard = tuple(
         item
         for item in native_adjacencies

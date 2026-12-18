@@ -1,6 +1,6 @@
 # Contributing prepared datasets
 
-You can contribute a new render through a PR without server access. Build it from your own matching game inputs with the [render workflow](RENDERING.md); see [TR_UPDATE.md](TR_UPDATE.md) for a new Tamriel Rebuilt version and [Rendering](RENDERING.md#project-cyrodiil-and-future-releases) for Cyrodiil releases. [Home of the Nords](RENDERING.md#home-of-the-nords-and-future-releases) and [Lyithdonea](RENDERING.md#lyithdonea-the-azurian-isles) use the same contribution process.
+You can contribute a new render through a PR without server access. Build it from your own matching game inputs with the [render workflow](RENDERING.md); see [TR_UPDATE.md](TR_UPDATE.md) for a new Tamriel Rebuilt version and [Rendering](RENDERING.md#project-cyrodiil-and-future-releases) for Cyrodiil releases. [Home of the Nords](RENDERING.md#home-of-the-nords-and-future-releases), [Lyithdonea](RENDERING.md#lyithdonea-the-azurian-isles) and [Sea of Destiny](RENDERING.md#sea-of-destiny) use the same contribution process.
 
 ## Files to include
 
@@ -59,13 +59,14 @@ pnpm datasets:verify --package-root local-data/packages/releases/v1.0.1 --lock c
 
 Python 3.10+ is required. No renderer runs during packaging. The directory
 `local-data/packages/releases/v1.0.1/` contains one shared `package-index.json`
-and these five archives:
+and six map archives.
 
 - `morrowind.tar`
 - `tamriel-rebuilt.tar`
 - `project-cyrodiil.tar`
 - `home-of-nords.tar`
 - `azurian-isles.tar`
+- `sea-of-destiny-1.1c.tar`
 
 Each archive contains only its map inventory's generated WebP tiles. It uses
 deterministic, uncompressed USTAR; the WebP payloads are already compressed.
@@ -81,7 +82,7 @@ the release. Full hashes stay in the index and transport lock rather than
 release titles or filenames. The published release is named **Morrowind
 Interactive Map v1.0.0**; future versions use the same title format and stable
 version tag and become **Latest**.
-It is one product release with all five maps in Assets.
+It is one product release with all six maps in Assets.
 
 `datasets:verify` checks archive hashes, canonical headers and every expected
 tile against the snapshot metadata. It does not extract or install anything.

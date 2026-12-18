@@ -164,24 +164,29 @@ describe('App dataset workflow', () => {
     expect(screen.getByRole('region', { name: 'mock map' })).toBeInTheDocument();
   });
 
-  it('opens Lyithdonea as the fifth prepared map', async () => {
+  it.each([
+    ['Lyithdonea — The Azurian Isles', 'azurian-isles-0.3.1', 4],
+    ['Sea of Destiny', 'sea-of-destiny-1.1c', 5],
+  ] as const)('opens %s from the prepared maps in order', async (title, datasetId, position) => {
     const cyrodiil = manifestFixture('abecean-shores-25.05', 'project-cyrodiil', 'Project Cyrodiil');
     const skyrim = manifestFixture('dragonstar-25.05', 'home-of-nords', 'Home of the Nords');
     skyrim.release.name = 'Dragonstar';
     const azurian = manifestFixture('azurian-isles-0.3.1', 'azurian-isles', 'Lyithdonea');
     azurian.release.name = 'The Azurian Isles';
-    const added = [cyrodiil, skyrim, azurian];
+    const seaOfDestiny = manifestFixture('sea-of-destiny-1.1c', 'sea-of-destiny', 'Sea of Destiny');
+    seaOfDestiny.release.name = 'Sea of Destiny';
+    const added = [cyrodiil, skyrim, azurian, seaOfDestiny];
     const index = { ...indexFixture, datasets: [...indexFixture.datasets, ...added.map((dataset, offset) => ({
       datasetId: dataset.datasetId, manifestUrl: `/datasets/${dataset.datasetId}.json`, order: offset + 2,
     }))] };
     const responses = [index, ...manifests, ...added];
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(responses.shift()) })));
     render(<App />);
-    const card = await screen.findByRole('button', { name: 'Open map: Lyithdonea — The Azurian Isles' });
-    expect(screen.getAllByRole('button', { name: /Open map:/ })[4]).toBe(card);
+    const card = await screen.findByRole('button', { name: `Open map: ${title}` });
+    expect(screen.getAllByRole('button', { name: /Open map:/ })[position]).toBe(card);
     expect(screen.queryByText('Coming soon')).not.toBeInTheDocument();
     fireEvent.click(card);
-    expect(window.location.search).toBe('?dataset=azurian-isles-0.3.1&region=all');
+    expect(window.location.search).toBe(`?dataset=${datasetId}&region=all`);
     expect(screen.getByRole('region', { name: 'mock map' })).toBeInTheDocument();
   });
 

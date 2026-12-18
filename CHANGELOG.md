@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18
+
+### Added
+
+- Explore Sea of Destiny as a sixth map with searchable locations, entrances and shareable views. The map uses the PMR 1.1c main file with SoD Complete.
+- See finer details at maximum zoom in Sea of Destiny. Existing map links keep their original scale.
+
 ## 2026-09-16
 
 ### Added

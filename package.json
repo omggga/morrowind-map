@@ -42,6 +42,7 @@
     "render:project-cyrodiil": "python3 -m tools.rendering.cli run project-cyrodiil",
     "render:home-of-nords": "python3 -m tools.rendering.cli run home-of-nords",
     "render:azurian-isles": "python3 -m tools.rendering.cli run azurian-isles",
+    "render:sea-of-destiny": "python3 -m tools.rendering.cli run sea-of-destiny",
     "render:preview": "python3 -m tools.rendering.cli preview",
     "render:use": "python3 -m tools.rendering.cli use",
     "datasets:download": "python3 -m tools.deployment.download_datasets",

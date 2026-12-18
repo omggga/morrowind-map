@@ -7,6 +7,7 @@ const WIKI_PREFIXES = {
   'project-cyrodiil': 'Project_Tamriel:Cyrodiil/',
   'home-of-nords': 'Project_Tamriel:Skyrim/',
   'azurian-isles': null,
+  'sea-of-destiny': null,
 } satisfies Record<MapKey, string | null>;
 
 const WIKI_TITLES: Readonly<Record<string, string>> = wikiLinks.titles;

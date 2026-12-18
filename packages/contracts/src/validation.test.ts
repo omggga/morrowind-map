@@ -6,6 +6,7 @@ import poisonSongFixture from "../../../apps/web/public/datasets/manifests/poiso
 import cyrodiilFixture from "../../../apps/web/public/datasets/manifests/abecean-shores-26.09.json";
 import azurianFixture from "../../../apps/web/public/datasets/manifests/azurian-isles-0.3.1.json";
 import homeOfNordsFixture from "../../../apps/web/public/datasets/manifests/dragonstar-26.09.json";
+import seaOfDestinyFixture from "../../../apps/web/public/datasets/manifests/sea-of-destiny-1.1c.json";
 import {
   ContractValidationError,
   getDatasetIndexValidationIssues,
@@ -20,13 +21,14 @@ const manifestsByDatasetId: Readonly<Record<string, unknown>> = {
   "abecean-shores-26.09": cyrodiilFixture,
   "dragonstar-26.09": homeOfNordsFixture,
   "azurian-isles-0.3.1": azurianFixture,
+  "sea-of-destiny-1.1c": seaOfDestinyFixture,
 };
 
 describe("public dataset fixtures", () => {
-  it("validates the index and all five referenced manifests", () => {
+  it("validates the index and all six referenced manifests", () => {
     const index = parseDatasetIndex(datasetIndexFixture);
 
-    expect(index.datasets).toHaveLength(5);
+    expect(index.datasets).toHaveLength(6);
     for (const entry of index.datasets) {
       const manifest = parseDatasetManifest(manifestsByDatasetId[entry.datasetId]);
       expect(manifest.datasetId).toBe(entry.datasetId);

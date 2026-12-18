@@ -20,6 +20,7 @@ NORMALIZED_DIRECTORIES = {
     "home-of-nords-core": "home-of-nords/00 Core",
     "oaab-data": "oaab-data/00 Core",
     "azurian-isles-core": "azurian-isles/00 Core",
+    "sea-of-destiny-core": "sea-of-destiny/00 Core",
 }
 RUN_STAGES = (
     "plan", "renderer-smoke", "renderer-render", "renderer-finalize",

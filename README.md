@@ -1,6 +1,6 @@
 # Morrowind Map
 
-Five interactive maps for The Elder Scrolls III: Morrowind, available at [morrowindmap.com](https://morrowindmap.com/).
+Six interactive maps for The Elder Scrolls III: Morrowind, available at [morrowindmap.com](https://morrowindmap.com/).
 
 | Map | Coverage |
 | --- | --- |
@@ -9,6 +9,7 @@ Five interactive maps for The Elder Scrolls III: Morrowind, available at [morrow
 | Project Cyrodiil | Abecean Shores 26.09 |
 | Skyrim: Home of the Nords | Dragonstar 26.09; the Reach, including Dragonstar, Karthwasten and Karthgad |
 | Lyithdonea | The Azurian Isles 0.3.1 |
+| Sea of Destiny | PMR 1.1c with SoD Complete, including Regar and Eldvkin Keep |
 
 Search places, filter locations, share map links, and keep progress, notes, and personal markers. Mod map headers show the loaded release version and link to their Nexus Mods pages in a new tab. Personal data stays in your browser; use JSON export/import to transfer it or keep a backup. Records are associated with a specific map version.
 
@@ -21,7 +22,7 @@ environment: Linux or macOS with a POSIX-compatible shell. CI runs on Linux.
 - pnpm `11.19.0`.
 - Python 3.10+ available as `python3` in the same shell as `node` and `pnpm`.
 - Network access for dependencies and map archives, plus disk space for about
-  2.8 GB of extracted maps, downloaded archives, and a separate production build.
+  3.1 GB of extracted maps, downloaded archives, and a separate production build.
 
 **Native Windows build support is in development and is not currently available.**
 The commands below assume a Unix environment; the dataset tools use Unix-only
@@ -40,7 +41,7 @@ pnpm datasets:download
 pnpm dev
 ```
 
-Open `http://127.0.0.1:5173`. The downloader restores all five maps, approximately 2.8 GB of ready tiles, from the immutable product release selected by `config/dataset-releases.lock.json`. It uses the Python standard library; no Git LFS, game installation, Docker, or OpenMW is needed. `pnpm dev` does not download missing maps.
+Open `http://127.0.0.1:5173`. The downloader restores all six maps, approximately 3.1 GB of ready tiles, from the immutable product release selected by `config/dataset-releases.lock.json`. It uses the Python standard library. You can use it without Git LFS, a game installation, Docker or OpenMW. `pnpm dev` does not download missing maps.
 
 Public releases can be downloaded without a GitHub account, token, or `gh`: use `pnpm datasets:download --anonymous` to explicitly disable credential lookup. Downloads verify hashes, reuse complete maps and cached archives, and can safely be retried; `--discard-cache` removes verified archives after extraction to save disk space.
 
@@ -77,10 +78,10 @@ pnpm render:smoke all
 pnpm render:all
 # Or: pnpm render:original / pnpm render:tamriel-rebuilt
 #     pnpm render:project-cyrodiil / pnpm render:home-of-nords
-#     pnpm render:azurian-isles
+#     pnpm render:azurian-isles / pnpm render:sea-of-destiny
 ```
 
-Lyithdonea requires OAAB Data in addition to GOTY and Tamriel Data.
+Lyithdonea requires OAAB Data in addition to GOTY and Tamriel Data. [Sea of Destiny](docs/RENDERING.md#sea-of-destiny) uses GOTY and the complete PMR 1.1c main file.
 
 Rendering needs Python 3.10+, Docker with Linux AMD64 support, and ImageMagick. Full renders can take hours. The workflow produces a candidate for local preview before you adopt or contribute it.
 
