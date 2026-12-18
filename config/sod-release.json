@@ -1,0 +1,124 @@
+{
+  "contentFiles": [
+    "Morrowind.esm",
+    "Tribunal.esm",
+    "Bloodmoon.esm",
+    "PMR - Sea of Destiny 1.1 (fixed).esp"
+  ],
+  "dataDirectories": [
+    {
+      "id": "base-game",
+      "path": "bsa"
+    },
+    {
+      "id": "sea-of-destiny-core",
+      "path": "sea-of-destiny/00 Core"
+    }
+  ],
+  "datasetId": "sea-of-destiny-1.1c",
+  "excludedOptionalModules": [],
+  "fallbackArchives": [
+    "Morrowind.bsa",
+    "Tribunal.bsa",
+    "Bloodmoon.bsa"
+  ],
+  "inventoryOnlyFiles": [],
+  "mapKey": "sea-of-destiny",
+  "masterSizeExceptions": [],
+  "nativeZoom": 8,
+  "pluginRegions": {
+    "Bloodmoon.esm": "solstheim",
+    "Morrowind.esm": "vvardenfell",
+    "PMR - Sea of Destiny 1.1 (fixed).esp": "sea-of-destiny",
+    "Tribunal.esm": "vvardenfell"
+  },
+  "regions": [
+    {
+      "id": "sea-of-destiny",
+      "kind": "exterior",
+      "status": "available",
+      "title": {
+        "en": "Sea of Destiny"
+      }
+    }
+  ],
+  "release": {
+    "build": "1.1c",
+    "name": "Sea of Destiny",
+    "version": "1.1c"
+  },
+  "requiredInputs": [
+    {
+      "directoryId": "base-game",
+      "filename": "Morrowind.esm",
+      "id": "morrowind-esm",
+      "sha256": "5c3c8c2cbd20e25901b59b3ece33d36b7ef0e3d60ad8d11828bcc61a5ead1647"
+    },
+    {
+      "directoryId": "base-game",
+      "filename": "Tribunal.esm",
+      "id": "tribunal-esm",
+      "sha256": "2ace511f23cc2a9ddd5f3aa59c7919789b9378cf4b17c8ae3375dd6b782f3f2b"
+    },
+    {
+      "directoryId": "base-game",
+      "filename": "Bloodmoon.esm",
+      "id": "bloodmoon-esm",
+      "sha256": "bd27090d0e6ad4c1bf1abc83f1a2dac56fcc82cae7bfe8263c413fb301801357"
+    },
+    {
+      "directoryId": "base-game",
+      "filename": "Morrowind.bsa",
+      "id": "morrowind-bsa",
+      "sha256": "3dcd5e6bfa08245521a53374bf733ee5c920df49103898a15aa31144ad64cf48"
+    },
+    {
+      "directoryId": "base-game",
+      "filename": "Tribunal.bsa",
+      "id": "tribunal-bsa",
+      "sha256": "3901e7a146f7a64a4ae9534c80d5974f7ab15adf5c48c4561d9313c0f7831d69"
+    },
+    {
+      "directoryId": "base-game",
+      "filename": "Bloodmoon.bsa",
+      "id": "bloodmoon-bsa",
+      "sha256": "7c20956791400d958cb407f0b7c1c19ceaf46719df7eb724d0b450299360bd7c"
+    },
+    {
+      "directoryId": "sea-of-destiny-core",
+      "filename": "PMR - Sea of Destiny 1.1 (fixed).esp",
+      "id": "sea-of-destiny-esp",
+      "sha256": "24b3265e085d09301947ee6174fecbd616e2196916971b554211356d3fe9be37"
+    }
+  ],
+  "schemaVersion": 1,
+  "smokeCenters": [
+    {
+      "cell": [
+        -39,
+        -30
+      ],
+      "id": "regar"
+    },
+    {
+      "cell": [
+        -30,
+        -30
+      ],
+      "id": "eldvkin-keep"
+    },
+    {
+      "cell": [
+        -33,
+        -21
+      ],
+      "id": "daggersoul"
+    }
+  ],
+  "summary": {
+    "en": "Explore the Sea of Destiny archipelago, including Regar, Raven Blood and Eldvkin Keep."
+  },
+  "title": {
+    "en": "Sea of Destiny"
+  }
+}

@@ -16,6 +16,7 @@ RELEASE_PROFILES = {
     "project-cyrodiil": "pc-release.json",
     "home-of-nords": "shotn-release.json",
     "azurian-isles": "az-release.json",
+    "sea-of-destiny": "sod-release.json",
 }
 
 

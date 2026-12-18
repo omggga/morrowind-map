@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from tools.openmw_renderer import audit as audit_module
+from tools.openmw_renderer import production
 from tools.openmw_renderer.audit import (
     AUDIT_VERSION,
     _alpha_statistics,
@@ -20,6 +21,7 @@ from tools.openmw_renderer.audit import (
     _read_ndjson,
     _raw_probe_cache_name,
     _raw_probe_provenance_compatibility,
+    _raw_probe_window,
     _require_final_raw_probe_provenance,
     _repeat_result,
     _select_raw_probe_records,
@@ -132,6 +134,10 @@ class RawVisualMetricTests(unittest.TestCase):
         resumed = _canonical_raw_completion(target_cells=7, rendered=0, skipped=7)
 
         self.assertEqual(clean, resumed)
+        with mock.patch.object(production, "NATIVE_TILES_PER_CELL", 2):
+            self.assertEqual(_canonical_raw_completion(target_cells=7, rendered=20, skipped=8), clean)
+            with self.assertRaisesRegex(ValueError, "every target cell"):
+                _canonical_raw_completion(target_cells=7, rendered=19, skipped=8)
 
     def test_audit_root_cannot_overlap_protected_inputs(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -463,6 +469,26 @@ class AuditTopologyTests(unittest.TestCase):
         self.assertEqual(marker["pixels"], 544)
         tile = native_tile_for_cell(cell)
         self.assertEqual((marker["z"], marker["x"], marker["y"]), (tile.z, tile.x, tile.y))
+        with (
+            mock.patch.multiple(production, NATIVE_ZOOM=8, CELL_PIXELS=1024, NATIVE_TILES_PER_CELL=2),
+            mock.patch.object(audit_module, "RAW_PIXELS", 1056),
+        ):
+            log = (
+                "MWMAP export target -2,-41: 1056px over 8448 world units; "
+                "center=(-12288,-331776); bounds=[-16512,-8064]x[-336000,-327552]; "
+                "raster=top-left,+x,-y,flipVertical=false -> /out/raw/8/52/148.png"
+            )
+            self.assertEqual(_validate_target_markers(log, expected_cells={cell}, shard_key="test"), 0.0)
+            # Distinct markers at the outer gutter of each quadrant of a single capture.
+            raw = bytearray(1056 * 1056 * 4)
+            for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                offset = (dy * 512 * 1056 + dx * 512) * 4
+                raw[offset:offset + 4] = bytes((dx, dy, 0, 255))
+            capture = RgbaImage(1056, 1056, bytes(raw))
+            for target in production.plan_native_targets([cell]):
+                window = _raw_probe_window(capture, target)
+                self.assertEqual((window.width, window.height), (544, 544))
+                self.assertEqual(window.pixel(0, 0), (target.tile.x - 52, target.tile.y - 148, 0, 255))
 
     def test_runtime_markers_accept_renderer_notation_but_reject_wrong_targets(self) -> None:
         # Actual Cyrodiil marker: bounds lose two world units when logged.

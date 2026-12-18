@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from tools.openmw_renderer import production
 from tools.openmw_renderer.production import (
     DATASET_ID,
     MIN_ZOOM,
@@ -31,7 +32,6 @@ from tools.openmw_renderer.production import (
     _shard_center,
     _verified_provenance_fingerprint,
     cell_for_native_tile,
-    native_tile_for_cell,
     plan_report,
 )
 
@@ -602,7 +602,7 @@ def validate_source(
         for entry in entries
         if int(entry["z"]) == NATIVE_ZOOM
     }
-    if native_tiles != {native_tile_for_cell(cell) for cell in cells}:
+    if native_tiles != {tile for cell in cells for tile in production.native_tiles_for_cell(cell)}:
         raise ValueError("Production plan does not match the native inventory")
     source_scope["shards"] = len(raw_shards)
     source_scope["rawCrossShardProbes"] = EXPECTED_QUALITY_SCOPE[
@@ -868,7 +868,7 @@ def _validate_quality_gate_evidence(
         {
             "passes": True,
             "shards": scope["shards"],
-            "targetMarkers": scope["nativeTiles"],
+            "targetMarkers": scope["nativeTiles"] // production.NATIVE_TILES_PER_CELL**2,
             "maximumCoordinateErrorPixels": 0.0,
             "resourceReports": scope["shards"],
             "actionableMissingResources": 0,

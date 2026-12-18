@@ -120,8 +120,8 @@ def _assert_future_dataset_id(dataset_id: str, index_path: Path) -> None:
         if not isinstance(item, dict) or not isinstance(item.get("datasetId"), str):
             raise ValueError("Active dataset index contains an invalid dataset entry")
         identifiers.append(item["datasetId"])
-    if len(identifiers) not in (2, 3, 4, 5) or identifiers.count(ORIGINAL_DATASET_ID) != 1:
-        raise ValueError("Active dataset index must contain two to five maps including Original")
+    if not 2 <= len(identifiers) <= 6 or identifiers.count(ORIGINAL_DATASET_ID) != 1:
+        raise ValueError("Active dataset index must contain two to six maps including Original")
     if dataset_id in identifiers:
         raise ValueError(
             f"TR release datasetId {dataset_id!r} is already active; choose a new versioned id "
@@ -217,10 +217,11 @@ def _derive_renderer_contract(
     from tools.land_renderer.tiles import TileGrid
     from tools.openmw_renderer import production
 
+    production.configure_native_zoom(profile.native_zoom)
     cells = production.derive_effective_land_cells(tuple(
         path for path in _plugin_paths(profile, source_root) if path.name in profile.land_content_files
     ))
-    topology = derive_land_topology(cells, probe_count=16)
+    topology = derive_land_topology(cells, native_zoom=profile.native_zoom, probe_count=16)
     if topology.native_cross_shard_adjacencies < 16 or len(topology.probes) < 16:
         raise ValueError("TR LAND topology must provide at least 16 cross-shard audit probes")
     production.DATASET_ID = str(lock_identity["datasetId"])
@@ -238,7 +239,8 @@ def _derive_renderer_contract(
         )
     )
     plan = production.plan_report(cells)
-    if plan["targetCount"] != topology.effective_cells or plan["shardCount"] != len(
+    native = topology.zooms[-1]
+    if plan["targetCount"] != native.tile_count or plan["shardCount"] != len(
         topology.shard_centers
     ):
         raise RuntimeError("Generic LAND topology and production plan disagree")
@@ -250,11 +252,10 @@ def _derive_renderer_contract(
         }
         for item in topology.zooms
     }
-    native = topology.zooms[-1]
     scope = {
         "tiles": topology.total_tiles,
-        "nativeTiles": topology.effective_cells,
-        "lowerZoomTiles": topology.total_tiles - topology.effective_cells,
+        "nativeTiles": native.tile_count,
+        "lowerZoomTiles": topology.total_tiles - native.tile_count,
         "shards": len(topology.shard_centers),
         "allFinalAdjacencies": topology.total_adjacencies,
         "nativeAdjacencies": native.adjacencies,
@@ -438,7 +439,7 @@ def _assert_plan(context: Context, plan_path: Path) -> None:
         plan.get("datasetId") != context.dataset_id
         or plan.get("snapshotId") != context.lock["snapshotId"]
         or plan.get("planFingerprint") != expected["planFingerprint"]
-        or plan.get("targetCount") != expected["effectiveCells"]
+        or plan.get("targetCount") != expected["scope"]["nativeTiles"]
         or plan.get("shardCount") != expected["scope"]["shards"]
     ):
         raise ValueError("Generated renderer plan does not match release.lock.json")

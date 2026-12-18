@@ -24,7 +24,7 @@ const entries = configuredRoot
 test('rendered candidate gate requires an explicit public tree', () => {
   test.skip(!configuredRoot, 'Used by the local render workflow.');
   expect(entries.length).toBeGreaterThanOrEqual(2);
-  expect(entries.length).toBeLessThanOrEqual(5);
+  expect(entries.length).toBeLessThanOrEqual(6);
   const keys = entries.map((entry) => readPublic<DatasetManifest>(entry.manifestUrl).mapKey);
   expect(new Set(keys).size).toBe(entries.length);
   expect(keys).toContain('original');
@@ -85,14 +85,21 @@ for (const entry of entries) {
   });
 }
 
-const provinces = entries.filter((entry) =>
-  ['project-cyrodiil', 'home-of-nords', 'azurian-isles'].includes(readPublic<DatasetManifest>(entry.manifestUrl).mapKey));
+const provinceTitles: Partial<Record<DatasetManifest['mapKey'], string>> = {
+  'project-cyrodiil': 'Project Cyrodiil',
+  'home-of-nords': 'Skyrim: Home of the Nords',
+  'azurian-isles': 'Lyithdonea',
+  'sea-of-destiny': 'Sea of Destiny',
+};
 
-for (const province of provinces) {
+for (const province of entries) {
   const manifest = readPublic<DatasetManifest>(province.manifestUrl);
-  const title = `${manifest.mapKey === 'home-of-nords' ? 'Skyrim: Home of the Nords' : manifest.mapKey === 'azurian-isles' ? 'Lyithdonea' : 'Project Cyrodiil'} — ${manifest.release.name}`;
+  const project = provinceTitles[manifest.mapKey];
+  if (!project) continue;
+  const title = manifest.mapKey === 'sea-of-destiny' ? project : `${project} — ${manifest.release.name}`;
   test(`opens ${manifest.mapKey} closer without a redundant region filter and preserves shared views`, async ({ page }, testInfo) => {
     await page.goto('/');
+    await page.getByRole('button', { name: 'Reject', exact: true }).click();
     await page.getByRole('button', {
       name: `Open map: ${title}`,
     }).click();
@@ -112,5 +119,23 @@ for (const province of provinces) {
     });
     await page.goto(`/?${query}`);
     await expect(map).toHaveAttribute('data-view-z', '5');
+
+    if (manifest.mapKey === 'sea-of-destiny') {
+      // The public camera still ends at z9. Regar now has native XYZ z8 imagery.
+      query.set('x', String(-38.5 * manifest.map.projection.cellSize));
+      query.set('y', String(-28.5 * manifest.map.projection.cellSize));
+      query.set('z', '9');
+      const detailedTile = page.waitForResponse((response) =>
+        response.ok() && response.url().includes(`/datasets/generated/${province.datasetId}/`) &&
+        response.url().includes('/tiles/8/'));
+      await page.goto(`/?${query}`);
+      await detailedTile;
+      await expect(map).toHaveAttribute('data-view-z', '9');
+      await expect(map).toHaveAttribute('data-view-x', query.get('x')!);
+      await expect(map).toHaveAttribute('data-view-y', query.get('y')!);
+      await expect(map).toHaveAttribute('data-basemap-loaded', /^[1-9]\d*$/);
+      await expect(map).toHaveAttribute('data-basemap-pending', '0');
+      await page.screenshot({ path: testInfo.outputPath('sea-of-destiny-regar-z9.png') });
+    }
   });
 }

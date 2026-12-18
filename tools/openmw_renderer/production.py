@@ -42,7 +42,7 @@ from tools.openmw_renderer.profile import (
     profile_fingerprint,
     render_console_script,
     render_openmw_cfg,
-    render_settings_cfg,
+    render_settings_cfg as _base_settings_cfg,
     validate_source_inputs,
 )
 from tools.openmw_renderer.spike import (
@@ -66,6 +66,8 @@ INVENTORY_SCHEMA_VERSION = 1
 NATIVE_ZOOM = CELL_REFERENCE_ZOOM
 MIN_ZOOM = 0
 TILE_PIXELS = CELL_TILE_PIXELS
+NATIVE_TILES_PER_CELL = 1  # Number along each axis of a TES3 exterior.
+CELL_PIXELS = TILE_PIXELS
 DEFAULT_OUTPUT = Path("local-data/openmw-production") / PROFILE_ID
 DEFAULT_STAGE45_IMAGE = "morrowind-map-openmw:0.51.0-stage45"
 DEFAULT_PRODUCTION_IMAGE = "morrowind-map-openmw:0.51.0-stage5"
@@ -129,6 +131,27 @@ class NativeTarget:
     tile: TileKey
 
 
+def configure_native_zoom(zoom: int) -> None:
+    """Set the per-process export scale before importing consumers of the grid."""
+    global NATIVE_ZOOM, NATIVE_TILES_PER_CELL, CELL_PIXELS, RAW_PIXELS
+    if type(zoom) is not int or zoom not in (CELL_REFERENCE_ZOOM, CELL_REFERENCE_ZOOM + 1):
+        raise ValueError("Unsupported native tile zoom")
+    NATIVE_ZOOM = zoom
+    NATIVE_TILES_PER_CELL = 1 << (zoom - CELL_REFERENCE_ZOOM)
+    CELL_PIXELS = TILE_PIXELS * NATIVE_TILES_PER_CELL
+    RAW_PIXELS = CELL_PIXELS + 2 * GUTTER_PIXELS
+
+
+def render_settings_cfg() -> str:
+    settings = _base_settings_cfg()
+    if NATIVE_TILES_PER_CELL == 1:
+        return settings
+    setting = f"local map resolution = {CELL_TILE_PIXELS}"
+    if settings.count(setting) != 1:
+        raise ValueError("Missing or ambiguous OpenMW local map resolution")
+    return settings.replace(setting, f"local map resolution = {CELL_PIXELS}")
+
+
 def render_production_openmw_cfg() -> str:
     """Add the Bloodmoon fallbacks absent from OpenMW's generic defaults."""
 
@@ -143,13 +166,15 @@ class RenderShard:
     def __post_init__(self) -> None:
         if not self.targets:
             raise ValueError("A render shard must contain at least one target")
-        if len(self.targets) > 9:
-            raise ValueError("A render shard cannot contain more than nine targets")
-        seen: set[Cell] = set()
+        if len(self.targets) > 9 * NATIVE_TILES_PER_CELL**2:
+            raise ValueError("A render shard cannot cover more than nine cells")
+        seen: set[TileKey] = set()
         for target in self.targets:
-            if target.cell in seen:
-                raise ValueError(f"Duplicate render target cell: {target.cell}")
-            seen.add(target.cell)
+            if target.tile in seen:
+                raise ValueError(f"Duplicate render target tile: {target.tile}")
+            if target.tile not in native_tiles_for_cell(target.cell):
+                raise ValueError(f"Target tile does not match cell {target.cell}")
+            seen.add(target.tile)
             if max(
                 abs(target.cell[0] - self.center[0]),
                 abs(target.cell[1] - self.center[1]),
@@ -157,6 +182,11 @@ class RenderShard:
                 raise ValueError(
                     f"Cell {target.cell} is outside the 3x3 shard at {self.center}"
                 )
+
+    @property
+    def cells(self) -> tuple[Cell, ...]:
+        """One OpenMW capture per cell even when multiple XYZ tiles share it."""
+        return tuple(dict.fromkeys(target.cell for target in self.targets))
 
     @property
     def key(self) -> str:
@@ -477,19 +507,30 @@ def publish_provenance_receipt(
 def native_tile_for_cell(cell: Cell) -> TileKey:
     cell_x, cell_y = _validated_cell(cell)
     tile_x, tile_y = POISON_SONG_TILE_GRID.cell_to_tile(cell_x, cell_y)
-    return TileKey(NATIVE_ZOOM, tile_x, tile_y)
+    return TileKey(NATIVE_ZOOM, tile_x * NATIVE_TILES_PER_CELL, tile_y * NATIVE_TILES_PER_CELL)
+
+
+def native_tiles_for_cell(cell: Cell) -> tuple[TileKey, ...]:
+    origin = native_tile_for_cell(cell)
+    return tuple(
+        TileKey(origin.z, origin.x + dx, origin.y + dy)
+        for dy in range(NATIVE_TILES_PER_CELL)
+        for dx in range(NATIVE_TILES_PER_CELL)
+    )
 
 
 def cell_for_native_tile(tile: TileKey) -> Cell:
     if tile.z != NATIVE_ZOOM:
         raise ValueError(f"Cell mapping is only defined at native zoom {NATIVE_ZOOM}")
-    extent = POISON_SONG_TILE_GRID.tile_extent(tile.x, tile.y, tile.z)
+    extent = POISON_SONG_TILE_GRID.tile_extent(
+        tile.x // NATIVE_TILES_PER_CELL, tile.y // NATIVE_TILES_PER_CELL, CELL_REFERENCE_ZOOM
+    )
     raw_x = extent.min_x / TES3_CELL_SIZE
     raw_y = extent.min_y / TES3_CELL_SIZE
     cell = (round(raw_x), round(raw_y))
     if abs(raw_x - cell[0]) > 1e-9 or abs(raw_y - cell[1]) > 1e-9:
         raise ValueError("Native tile is not aligned to TES3 exterior cells")
-    if native_tile_for_cell(cell) != tile:
+    if tile not in native_tiles_for_cell(cell):
         raise ValueError("Native tile to cell mapping did not round-trip")
     return cell
 
@@ -505,7 +546,7 @@ def _validated_cell(value: object) -> Cell:
 
 def plan_native_targets(cells: Iterable[Cell]) -> tuple[NativeTarget, ...]:
     normalized = {_validated_cell(cell) for cell in cells}
-    targets = [NativeTarget(cell, native_tile_for_cell(cell)) for cell in normalized]
+    targets = [NativeTarget(cell, tile) for cell in normalized for tile in native_tiles_for_cell(cell)]
     return tuple(sorted(targets, key=lambda item: (item.tile.y, item.tile.x)))
 
 
@@ -520,13 +561,7 @@ def group_targets_3x3(
     targets: Iterable[NativeTarget],
 ) -> tuple[RenderShard, ...]:
     grouped: dict[Cell, list[NativeTarget]] = defaultdict(list)
-    seen: set[Cell] = set()
     for target in targets:
-        if target.cell in seen:
-            raise ValueError(f"Duplicate render target cell: {target.cell}")
-        if target.tile != native_tile_for_cell(target.cell):
-            raise ValueError(f"Target tile does not match cell {target.cell}")
-        seen.add(target.cell)
         grouped[_shard_center(target.cell)].append(target)
     shards = [
         RenderShard(
@@ -588,7 +623,7 @@ def plan_fingerprint(targets: Sequence[NativeTarget]) -> str:
         "shards": [
             {
                 "center": list(shard.center),
-                "cells": [list(target.cell) for target in shard.targets],
+                "cells": [list(cell) for cell in shard.cells],
             }
             for shard in shards
         ],
@@ -664,7 +699,7 @@ def load_supplied_cells(path: Path) -> tuple[Cell, ...]:
         value = value.get("cells")
     if not isinstance(value, list):
         raise ValueError("Supplied cell JSON must be an array or an object with cells")
-    return tuple(target.cell for target in plan_native_targets(_validated_cell(item) for item in value))
+    return tuple(dict.fromkeys(target.cell for target in plan_native_targets(value)))
 
 
 def _atomic_write_bytes(path: Path, payload: bytes) -> None:
@@ -754,19 +789,17 @@ def _artifact_for_file(output_root: Path, target: NativeTarget) -> TileArtifact:
 def _parse_checkpoint_artifact(
     value: object,
     *,
-    targets_by_cell: Mapping[Cell, NativeTarget],
+    targets_by_tile: Mapping[TileKey, NativeTarget],
 ) -> TileArtifact:
     if not isinstance(value, dict):
         raise ValueError("Checkpoint artifact must be an object")
     cell = _validated_cell(value.get("cell"))
-    target = targets_by_cell.get(cell)
-    if target is None:
-        raise ValueError(f"Checkpoint contains a cell outside its plan: {cell}")
     tile_value = value.get("tile")
     if not isinstance(tile_value, list) or len(tile_value) != 3:
         raise ValueError("Checkpoint tile must be a z,x,y array")
     tile = TileKey(*tile_value)
-    if tile != target.tile:
+    target = targets_by_tile.get(tile)
+    if target is None or target.cell != cell:
         raise ValueError(f"Checkpoint tile mismatch for cell {cell}")
     relative = value.get("path")
     if relative != _target_relative_path(target):
@@ -786,10 +819,10 @@ def _validated_checkpoint_artifacts(
     value: object,
     provenance_fingerprint: str,
     targets: Sequence[NativeTarget],
-) -> dict[Cell, TileArtifact]:
+) -> dict[TileKey, TileArtifact]:
     if not isinstance(value, dict):
         raise ValueError("Production checkpoint must be a JSON object")
-    targets_by_cell = {target.cell: target for target in targets}
+    targets_by_tile = {target.tile: target for target in targets}
     expected_identity = {
         "schemaVersion": CHECKPOINT_SCHEMA_VERSION,
         "datasetId": DATASET_ID,
@@ -807,11 +840,11 @@ def _validated_checkpoint_artifacts(
     completed = value.get("completed")
     if not isinstance(completed, list):
         raise ValueError("Production checkpoint completed must be an array")
-    artifacts: dict[Cell, TileArtifact] = {}
+    artifacts: dict[TileKey, TileArtifact] = {}
     for item in completed:
-        artifact = _parse_checkpoint_artifact(item, targets_by_cell=targets_by_cell)
-        if artifact.target.cell in artifacts:
-            raise ValueError(f"Duplicate checkpoint cell: {artifact.target.cell}")
+        artifact = _parse_checkpoint_artifact(item, targets_by_tile=targets_by_tile)
+        if artifact.target.tile in artifacts:
+            raise ValueError(f"Duplicate checkpoint tile: {artifact.target.tile}")
         actual = _artifact_for_file(output_root, artifact.target)
         if (
             actual.relative_path != artifact.relative_path
@@ -821,7 +854,7 @@ def _validated_checkpoint_artifacts(
             raise ValueError(
                 f"Checkpoint artifact mismatch for cell {artifact.target.cell}"
             )
-        artifacts[artifact.target.cell] = artifact
+        artifacts[artifact.target.tile] = artifact
     return artifacts
 
 
@@ -838,13 +871,12 @@ class _CheckpointSession:
         self.provenance_fingerprint = _validate_fingerprint(provenance_fingerprint)
         self.plan_fingerprint = plan_fingerprint(self.targets)
         self.path = output_root / "checkpoint.json"
-        self._targets_by_cell = {target.cell: target for target in self.targets}
-        self.completed: dict[Cell, TileArtifact] = {}
+        self.completed: dict[TileKey, TileArtifact] = {}
         self._load_or_create()
 
     @property
     def pending(self) -> tuple[NativeTarget, ...]:
-        return tuple(target for target in self.targets if target.cell not in self.completed)
+        return tuple(target for target in self.targets if target.tile not in self.completed)
 
     def _load_or_create(self) -> None:
         if not self.path.exists():
@@ -873,12 +905,12 @@ class _CheckpointSession:
     ) -> TileArtifact:
         if target not in self.targets:
             raise ValueError(f"Cannot publish a target outside the plan: {target.cell}")
-        if target.cell in self.completed:
-            return self.completed[target.cell]
+        if target.tile in self.completed:
+            return self.completed[target.tile]
         path = self.output_root / _target_relative_path(target)
         write_native_master(image, path, magick=magick, encoder=encoder)
         artifact = _artifact_for_file(self.output_root, target)
-        self.completed[target.cell] = artifact
+        self.completed[target.tile] = artifact
         self._write()
         return artifact
 
@@ -1177,9 +1209,10 @@ def render_shard_manifest(
     container_output_root: PurePosixPath = CONTAINER_OUTPUT_ROOT,
 ) -> str:
     lines = []
-    for target in shard.targets:
+    for cell in shard.cells:
+        target = NativeTarget(cell, native_tile_for_cell(cell))
         raw_path = _container_raw_path(target, container_output_root)
-        lines.append(f"{target.cell[0]},{target.cell[1]}\t{raw_path}")
+        lines.append(f"{cell[0]},{cell[1]}\t{raw_path}")
     return "\n".join(lines) + "\n"
 
 
@@ -1187,13 +1220,8 @@ def _container_raw_path(
     target: NativeTarget,
     output_root: PurePosixPath = CONTAINER_OUTPUT_ROOT,
 ) -> PurePosixPath:
-    return (
-        output_root
-        / "raw"
-        / str(target.tile.z)
-        / str(target.tile.x)
-        / f"{target.tile.y}.png"
-    )
+    tile = native_tile_for_cell(target.cell)
+    return output_root / "raw" / str(tile.z) / str(tile.x) / f"{tile.y}.png"
 
 
 def prepare_shard_profile(output_root: Path, shard: RenderShard) -> Path:
@@ -1309,18 +1337,34 @@ def docker_build_command(
 
 
 def _raw_path(output_root: Path, target: NativeTarget) -> Path:
-    return output_root / "raw" / str(target.tile.z) / str(target.tile.x) / f"{target.tile.y}.png"
+    return output_root / _container_raw_path(target, PurePosixPath("."))
 
 
-def process_raw_master(raw_path: Path, *, magick: str = "magick") -> RgbaImage:
+def _read_raw_cell(raw_path: Path, magick: str) -> RgbaImage:
     raw = decode_texture(raw_path.read_bytes(), ".png", executable=magick)
     if (raw.width, raw.height) != (RAW_PIXELS, RAW_PIXELS):
         raise RuntimeError(
             f"Expected atomic OpenMW raw {RAW_PIXELS}x{RAW_PIXELS}, got "
             f"{raw.width}x{raw.height}: {raw_path}"
         )
-    native = raw.crop(GUTTER_PIXELS, GUTTER_PIXELS, TILE_PIXELS, TILE_PIXELS)
+    return raw
+
+
+def _process_quadrant(raw: RgbaImage, tile: TileKey | None) -> RgbaImage:
+    if tile is None and NATIVE_TILES_PER_CELL != 1:
+        raise ValueError("A quadrant is required for a high-resolution capture")
+    if tile is not None and tile.z != NATIVE_ZOOM:
+        raise ValueError("Raw crops require a native tile")
+    left = (tile.x % NATIVE_TILES_PER_CELL) * TILE_PIXELS if tile else 0
+    top = (tile.y % NATIVE_TILES_PER_CELL) * TILE_PIXELS if tile else 0
+    native = raw.crop(GUTTER_PIXELS + left, GUTTER_PIXELS + top, TILE_PIXELS, TILE_PIXELS)
     return normalize_binary_alpha(apply_grade(native, PRODUCTION_GRADE))
+
+
+def process_raw_master(
+    raw_path: Path, *, magick: str = "magick", tile: TileKey | None = None,
+) -> RgbaImage:
+    return _process_quadrant(_read_raw_cell(raw_path, magick), tile)
 
 
 def production_resource_resolution_report(
@@ -1373,7 +1417,8 @@ def _run_shard_process(
     if timeout_seconds <= 0:
         raise ValueError("OpenMW shard timeout must be positive")
     profile_root = prepare_shard_profile(output_root, shard)
-    raw_paths = [_raw_path(output_root, target) for target in shard.targets]
+    captures = [NativeTarget(cell, native_tile_for_cell(cell)) for cell in shard.cells]
+    raw_paths = [_raw_path(output_root, target) for target in captures]
     for path in raw_paths:
         path.unlink(missing_ok=True)
         path.with_name(f"{path.name}.tmp.png").unlink(missing_ok=True)
@@ -1417,7 +1462,7 @@ def _run_shard_process(
         errors="replace",
     )
     missing_evidence: list[str] = []
-    for target in shard.targets:
+    for target in captures:
         target_marker = f"MWMAP export target {target.cell[0]},{target.cell[1]}:"
         complete_path = str(_container_raw_path(target))
         if target_marker not in evidence:
@@ -1547,14 +1592,14 @@ def run_openmw_production(
         shard_index=shard_index,
         shard_count=shard_count,
     )
-    pending_cells = {target.cell for target in session.pending}
+    pending_tiles = {target.tile for target in session.pending}
     shards = [
         RenderShard(
             shard.center,
-            tuple(target for target in shard.targets if target.cell in pending_cells),
+            tuple(target for target in shard.targets if target.tile in pending_tiles),
         )
         for shard in selected_shards
-        if any(target.cell in pending_cells for target in shard.targets)
+        if any(target.tile in pending_tiles for target in shard.targets)
     ]
     if max_shards is not None:
         if max_shards <= 0:
@@ -1605,26 +1650,33 @@ def run_openmw_production(
     for shard in completed_shards():
         # Decode every result before publishing any of the shard. A partial or
         # malformed OpenMW batch therefore cannot advance the checkpoint.
-        def prepare_output(target: NativeTarget) -> tuple[RgbaImage, bytes]:
-            image = process_raw_master(_raw_path(output_root, target), magick=magick)
-            encoded = _webp_encoder(magick)(image)
-            _validate_webp(encoded)
-            return image, encoded
+        cell_groups: dict[Cell, list[NativeTarget]] = defaultdict(list)
+        for target in shard.targets:
+            cell_groups[target.cell].append(target)
 
+        def prepare_cell(group: list[NativeTarget]) -> dict[NativeTarget, tuple[RgbaImage, bytes]]:
+            raw_path = _raw_path(output_root, group[0])
+            raw = _read_raw_cell(raw_path, magick) if NATIVE_TILES_PER_CELL > 1 else None
+            results = {}
+            for target in group:
+                image = (_process_quadrant(raw, target.tile) if raw is not None
+                         else process_raw_master(raw_path, magick=magick))
+                encoded = _webp_encoder(magick)(image)
+                _validate_webp(encoded)
+                results[target] = image, encoded
+            return results
+
+        prepared = {}
         if workers == 1:
-            prepared = {target: prepare_output(target) for target in shard.targets}
+            for group in cell_groups.values():
+                prepared.update(prepare_cell(group))
         else:
             with ThreadPoolExecutor(
-                max_workers=min(workers, len(shard.targets)),
+                max_workers=min(workers, len(cell_groups)),
                 thread_name_prefix="webp-tile",
             ) as encoder_pool:
-                prepared = dict(
-                    zip(
-                        shard.targets,
-                        encoder_pool.map(prepare_output, shard.targets),
-                        strict=True,
-                    )
-                )
+                for results in encoder_pool.map(prepare_cell, cell_groups.values()):
+                    prepared.update(results)
         for target in shard.targets:
             native_image, encoded = prepared[target]
             session.publish(
@@ -1635,8 +1687,8 @@ def run_openmw_production(
             )
             rendered += 1
         if not retain_raw:
-            for target in shard.targets:
-                _raw_path(output_root, target).unlink(missing_ok=True)
+            for group in cell_groups.values():
+                _raw_path(output_root, group[0]).unlink(missing_ok=True)
         if progress is not None:
             progress(skipped + rendered, len(targets))
     return NativeBatchResult(
@@ -1768,7 +1820,7 @@ def build_pyramid(
         raise ValueError("Minimum pyramid zoom is outside the supported range")
     current = tuple(sorted(set(native_tiles)))
     if any(tile.z != NATIVE_ZOOM for tile in current):
-        raise ValueError("Pyramid masters must all be native z7 tiles")
+        raise ValueError("Pyramid masters must all use the native zoom")
     all_tiles = list(current)
     while current and current[0].z > min_zoom:
         current = build_lower_zoom_level(
@@ -1879,7 +1931,7 @@ def plan_report(cells: Iterable[Cell]) -> dict[str, object]:
                 "key": shard.key,
                 "center": list(shard.center),
                 "targetCount": len(shard.targets),
-                "cells": [list(target.cell) for target in shard.targets],
+                "cells": [list(cell) for cell in shard.cells],
             }
             for shard in shards
         ],
@@ -2113,7 +2165,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = run_openmw_production(
             source_root=args.source_root.resolve(),
             output_root=args.output.resolve(),
-            cells=(target.cell for target in shard.targets),
+            cells=shard.cells,
             provenance_fingerprint=provenance.fingerprint,
             image=args.image,
             magick=args.magick,

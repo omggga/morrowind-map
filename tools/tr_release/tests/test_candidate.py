@@ -534,7 +534,7 @@ class CandidateReleaseTests(unittest.TestCase):
             )
             self.assertEqual(fixture.verify(), bundle)
 
-    def test_add_cyrodiil_preserves_original_and_tr_and_can_be_updated(self) -> None:
+    def test_adding_and_updating_provinces_preserves_the_other_maps(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             fixture = CandidateFixture(Path(directory))
             baseline = json.loads((fixture.active_root / "index.json").read_bytes())
@@ -575,6 +575,18 @@ class CandidateReleaseTests(unittest.TestCase):
             self.assertEqual(updated["datasets"][4]["order"], 4)
             tr = _candidate_index(dataset_id="tr-next", state=state)
             self.assertEqual(tr["datasets"][2:], azurian["datasets"][2:])
+            sea = _candidate_index(dataset_id="sea-of-destiny-1.1c", state=state, map_key="sea-of-destiny")
+            self.assertEqual(sea["datasets"][:5], azurian["datasets"])
+            self.assertEqual(sea["datasets"][5]["order"], 5)
+            sea_manifest = fixture.active_root / "manifests/sea-of-destiny-1.1c.json"
+            sea_manifest.write_text(json.dumps({"datasetId": "sea-of-destiny-1.1c", "mapKey": "sea-of-destiny"}))
+            (fixture.active_root / "index.json").write_text(json.dumps(sea))
+            state = _active_state(fixture.active_root)
+            updated = _candidate_index(dataset_id="sea-of-destiny-next", state=state, map_key="sea-of-destiny")
+            self.assertEqual(updated["datasets"][:5], azurian["datasets"])
+            self.assertEqual(updated["datasets"][5]["datasetId"], "sea-of-destiny-next")
+            tr = _candidate_index(dataset_id="tr-next", state=state)
+            self.assertEqual(tr["datasets"][2:], sea["datasets"][2:])
 
     def test_verify_fails_closed_when_a_bound_artifact_is_tampered(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

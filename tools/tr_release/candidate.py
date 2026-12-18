@@ -28,6 +28,14 @@ _PUBLIC_PREFIXES = {
     "metadata": "/datasets/metadata/",
     "manifests": "/datasets/manifests/",
 }
+_MAP_ORDER = {
+    "original": 0,
+    "tamriel-rebuilt": 1,
+    "project-cyrodiil": 2,
+    "home-of-nords": 3,
+    "azurian-isles": 4,
+    "sea-of-destiny": 5,
+}
 
 
 @dataclass(frozen=True)
@@ -269,7 +277,8 @@ def _identity(profile: Mapping[str, object], lock: Mapping[str, object]) -> tupl
     profile_id = _identifier(profile.get("datasetId"), "Release profile datasetId")
     if profile_id != dataset_id:
         raise ValueError("Release profile and lock datasetId differ")
-    if profile.get("mapKey") not in ("tamriel-rebuilt", "project-cyrodiil", "home-of-nords", "azurian-isles"):
+    map_key = profile.get("mapKey")
+    if not isinstance(map_key, str) or map_key == "original" or map_key not in _MAP_ORDER:
         raise ValueError("Unsupported release mapKey")
     snapshot_id = _required_string(lock.get("snapshotId"), "Release lock snapshotId")
     profile_snapshot = profile.get("snapshotId")
@@ -654,10 +663,8 @@ def _active_state(active_root: Path) -> _ActiveState:
         canonical=False,
     )
     entries = _sequence(index.get("datasets"), "Active dataset index entries")
-    if len(entries) not in (2, 3, 4, 5):
+    if not 2 <= len(entries) <= len(_MAP_ORDER):
         raise ValueError("Active dataset index must contain Original, TR and optional province maps")
-    originals: list[tuple[str, dict[str, Any]]] = []
-    rebuilt: list[str] = []
     entries_by_map: dict[str, dict[str, Any]] = {}
     for position, raw_entry in enumerate(entries):
         entry = dict(_mapping(raw_entry, f"Active dataset index entry {position}"))
@@ -680,36 +687,18 @@ def _active_state(active_root: Path) -> _ActiveState:
         if manifest.get("datasetId") != dataset_id:
             raise ValueError(f"Active manifest identity differs for {dataset_id}")
         map_key = manifest.get("mapKey")
-        if map_key not in {"original", "tamriel-rebuilt", "project-cyrodiil", "home-of-nords", "azurian-isles"} or map_key in entries_by_map:
+        if not isinstance(map_key, str) or map_key not in _MAP_ORDER or map_key in entries_by_map:
             raise ValueError("Active map keys must be supported and unique")
+        if entry.get("order") != _MAP_ORDER[map_key]:
+            raise ValueError(f"{map_key} dataset entry must have order {_MAP_ORDER[map_key]}")
         entries_by_map[map_key] = copy.deepcopy(entry)
-        if map_key == "original":
-            originals.append((dataset_id, copy.deepcopy(entry)))
-        elif map_key == "tamriel-rebuilt":
-            rebuilt.append(dataset_id)
-        elif map_key not in {"project-cyrodiil", "home-of-nords", "azurian-isles"}:
-            raise ValueError(f"Active manifest has unsupported mapKey: {dataset_id}")
-    if len(originals) != 1 or len(rebuilt) != 1:
+    if "original" not in entries_by_map or "tamriel-rebuilt" not in entries_by_map:
         raise ValueError("Active index must contain exactly one Original and one TR manifest")
-    original_id, original_entry = originals[0]
+    original_entry = entries_by_map["original"]
+    original_id = original_entry["datasetId"]
     if index.get("defaultDatasetId") != original_id:
         raise ValueError("Original must remain the default active dataset")
-    if original_entry.get("order") != 0:
-        raise ValueError("Original dataset entry must remain first with order 0")
-    tr_entry = next(
-        dict(_mapping(item, "Active TR entry"))
-        for item in entries
-        if isinstance(item, Mapping) and item.get("datasetId") == rebuilt[0]
-    )
-    if tr_entry.get("order") != 1:
-        raise ValueError("Active TR dataset entry must have order 1")
-    if "project-cyrodiil" in entries_by_map and entries_by_map["project-cyrodiil"].get("order") != 2:
-        raise ValueError("Project Cyrodiil dataset entry must have order 2")
-    if "home-of-nords" in entries_by_map and entries_by_map["home-of-nords"].get("order") != 3:
-        raise ValueError("Home of the Nords dataset entry must have order 3")
-    if "azurian-isles" in entries_by_map and entries_by_map["azurian-isles"].get("order") != 4:
-        raise ValueError("Azurian Isles dataset entry must have order 4")
-    return _ActiveState(original_id, rebuilt[0], original_entry, entries_by_map)
+    return _ActiveState(original_id, entries_by_map["tamriel-rebuilt"]["datasetId"], original_entry, entries_by_map)
 
 
 def _assert_future_identity(dataset_id: str, state: _ActiveState) -> None:
@@ -937,6 +926,8 @@ def _validate_basemap(
         pyramid.get("extent") != lock_map["extent"]
         or pyramid.get("origin") != lock_map["origin"]
         or pyramid.get("resolutions") != lock_map["resolutions"]
+        or pyramid.get("minZoom") != 0
+        or pyramid.get("maxZoom") != len(lock_map["resolutions"]) - 1
         or pyramid.get("tileSize") != 512
     ):
         raise ValueError("Prepared tile pyramid does not match the release lock map")
@@ -1408,11 +1399,10 @@ def _candidate_index(
     *, dataset_id: str, state: _ActiveState, map_key: str = "tamriel-rebuilt"
 ) -> dict[str, Any]:
     entries = copy.deepcopy(state.entries_by_map)
-    order = {"original": 0, "tamriel-rebuilt": 1, "project-cyrodiil": 2, "home-of-nords": 3, "azurian-isles": 4}
     entries[map_key] = {
         "datasetId": dataset_id,
         "manifestUrl": f"/datasets/manifests/{dataset_id}.json",
-        "order": order[map_key],
+        "order": _MAP_ORDER[map_key],
     }
     return {
         "schemaVersion": 1,
@@ -1517,6 +1507,8 @@ def _expected(
     state = _active_state(active_root)
     _assert_future_identity(dataset_id, state)
     lock_map = _lock_map(lock)
+    if "nativeZoom" in profile and profile["nativeZoom"] != len(lock_map["resolutions"]) - 1:
+        raise ValueError("Release lock resolution count differs from the profile nativeZoom")
     renderer_value = lock.get("renderer", lock.get("map", lock.get("topology")))
     renderer_contract = _mapping(renderer_value, "Release lock renderer")
     catalog_value = lock.get("catalog")

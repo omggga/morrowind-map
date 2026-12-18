@@ -15,7 +15,7 @@
     "datasets": {
       "type": "array",
       "minItems": 2,
-      "maxItems": 5,
+      "maxItems": 6,
       "items": {
         "$ref": "#/$defs/datasetIndexEntry"
       }

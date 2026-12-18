@@ -66,7 +66,7 @@ function pyramid(): TilePyramid {
 }
 
 describe('basemap presentation preview', () => {
-  it('preserves existing zoom levels and extends the view to z9 using only existing source tiles', () => {
+  it('keeps the same view through z9 while using finer source tiles when available', () => {
     const sourcePyramid = pyramid();
     const viewResolutions = createOverscaledViewResolutions(sourcePyramid);
     const sourceGrid = createTes3TileGrid(sourcePyramid);
@@ -79,6 +79,19 @@ describe('basemap presentation preview', () => {
     for (const resolution of viewResolutions.slice(8)) {
       expect(sourceGrid.getZForResolution(resolution)).toBe(7);
     }
+
+    const seaOfDestiny = {
+      ...sourcePyramid,
+      id: 'sea-of-destiny-1.1c.basemap',
+      regionIds: ['sea-of-destiny'],
+      resolutions: [...sourcePyramid.resolutions, 8],
+      maxZoom: 8,
+    };
+    const detailedView = createOverscaledViewResolutions(seaOfDestiny);
+    const detailedGrid = createTes3TileGrid(seaOfDestiny);
+    expect(detailedView).toEqual(viewResolutions);
+    expect(detailedView.slice(7).map((resolution) => detailedGrid.getZForResolution(resolution)))
+      .toEqual([7, 7, 8]);
   });
 
   it('uses the conservative visual grade selected for the preview', () => {
