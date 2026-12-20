@@ -601,8 +601,8 @@ def parse_profile(value: object) -> ReleaseProfile:
     if map_key not in (MAP_KEY, *PROVINCE_RELEASES):
         raise ProfileError("mapKey must identify a supported release")
     native_zoom = _positive_int(root.get("nativeZoom", NATIVE_ZOOM), "nativeZoom")
-    if native_zoom != NATIVE_ZOOM and not (map_key == "sea-of-destiny" and native_zoom == 8):
-        raise ProfileError("nativeZoom must be 7, or 8 for Sea of Destiny")
+    if native_zoom not in (NATIVE_ZOOM, NATIVE_ZOOM + 1):
+        raise ProfileError("nativeZoom must be 7 or 8")
     directory_ids = DATA_DIRECTORY_IDS
     content_order = CONTENT_FILES
     inventory_order = INVENTORY_ONLY_FILES

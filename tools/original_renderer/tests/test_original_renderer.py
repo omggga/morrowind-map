@@ -172,6 +172,9 @@ print(json.dumps({
     'contents': p.CONTENT_FILES,
     'dataDirectories': p.DATA_DIRECTORIES,
     'tileCounts': pub.EXPECTED_TILE_COUNTS,
+    'grid': [p.NATIVE_ZOOM, pub.MAX_ZOOM, p.CELL_PIXELS, p.RAW_PIXELS, p.TILE_PIXELS],
+    'resolutions': pub.TILE_RESOLUTIONS,
+    'settings': p.render_settings_cfg(),
     'crossShard': st.EXPECTED_CROSS_SHARD_EDGES,
     'auditVersion': au.AUDIT_VERSION,
     'openmwCfg': p.render_production_openmw_cfg(),
@@ -204,24 +207,27 @@ print(json.dumps({
             EXPECTED_TILE_COUNTS,
         )
         self.assertEqual(value["crossShard"], EXPECTED_NATIVE_CROSS_SHARD)
+        self.assertEqual(value["grid"], [8, 8, 1024, 1056, 512])
+        self.assertEqual(value["resolutions"], [2048, 1024, 512, 256, 128, 64, 32, 16, 8])
+        self.assertEqual(value["settings"], profile.render_settings_cfg())
         self.assertEqual(value["openmwCfg"], profile.render_openmw_cfg())
         self.assertEqual(value["validatorModule"], "tools.original_renderer.publish_contract")
         self.assertIs(value["sharedValidator"], True)
 
     def test_topology_and_quality_contract_is_pinned(self) -> None:
-        self.assertEqual(EXPECTED_TILE_COUNTS, {0: 1, 1: 1, 2: 4, 3: 10, 4: 33, 5: 115, 6: 410, 7: 1540})
-        self.assertEqual(EXPECTED_TOTAL_TILES, 2_114)
-        self.assertEqual(EXPECTED_NATIVE_TILES, 1_540)
+        self.assertEqual(EXPECTED_TILE_COUNTS, {0: 1, 1: 1, 2: 4, 3: 10, 4: 33, 5: 115, 6: 410, 7: 1540, 8: 6160})
+        self.assertEqual(EXPECTED_TOTAL_TILES, 8_274)
+        self.assertEqual(EXPECTED_NATIVE_TILES, 6_160)
         self.assertEqual(EXPECTED_SHARDS, 198)
-        self.assertEqual(EXPECTED_TOTAL_ADJACENCIES, 4_000)
-        self.assertEqual(sum(EXPECTED_ADJACENCIES.values()), 4_000)
+        self.assertEqual(EXPECTED_TOTAL_ADJACENCIES, 16_088)
+        self.assertEqual(sum(EXPECTED_ADJACENCIES.values()), 16_088)
         self.assertEqual(ORIGINAL_TILE_ORIGIN, (-229_376, 237_568))
-        self.assertEqual(EXPECTED_PLAN_FINGERPRINT, "9ad7c36652b18615234819aba986df32a89125b1365d47eddef0f847af90886c")
+        self.assertEqual(EXPECTED_PLAN_FINGERPRINT, "1eae2fb10fce531b3002e6c6493bc5a5b1a3a1a029d63c57c1d018557ade8e0a")
         self.assertEqual(
             PINNED_RAW_PROBE_IDS,
             (
-                "7/25/30:north:7/25/29",
-                "7/2/0:east:7/3/0",
+                "8/50/60:north:8/50/59",
+                "8/5/0:east:8/6/0",
             ),
         )
 
@@ -235,19 +241,18 @@ p, pub, _, au = activate()
 plugins = p.pinned_poison_plugin_paths(Path({str(SOURCE_ROOT)!r}))
 cells = p.derive_effective_land_cells(plugins)
 plan = p.plan_report(cells)
-native = {{p.native_tile_for_cell(cell) for cell in cells}}
-levels = {{7: native}}
-for zoom in range(6, -1, -1):
+native = {{tile for cell in cells for tile in p.native_tiles_for_cell(cell)}}
+levels = {{8: native}}
+for zoom in range(7, -1, -1):
     levels[zoom] = {{p.TileKey(zoom, tile.x // 2, tile.y // 2) for tile in levels[zoom + 1]}}
-available = levels[7]
 entries = [{{'z': tile.z, 'x': tile.x, 'y': tile.y}} for tiles in levels.values() for tile in tiles]
 scope = pub._validate_pinned_tile_topology(entries)
 probes = set()
-for tile in available:
+for tile in native:
     for direction, dx, dy in (('east', 1, 0), ('north', 0, -1)):
-        neighbor = p.TileKey(7, tile.x + dx, tile.y + dy)
-        if neighbor in available and p._shard_center(p.cell_for_native_tile(tile)) != p._shard_center(p.cell_for_native_tile(neighbor)):
-            probes.add(f'7/{{tile.x}}/{{tile.y}}:{{direction}}:7/{{neighbor.x}}/{{neighbor.y}}')
+        neighbor = p.TileKey(8, tile.x + dx, tile.y + dy)
+        if neighbor in native and p._shard_center(p.cell_for_native_tile(tile)) != p._shard_center(p.cell_for_native_tile(neighbor)):
+            probes.add(f'8/{{tile.x}}/{{tile.y}}:{{direction}}:8/{{neighbor.x}}/{{neighbor.y}}')
 print(json.dumps({{
     'targets': plan['targetCount'], 'shards': plan['shardCount'],
     'fingerprint': plan['planFingerprint'],
@@ -258,7 +263,7 @@ print(json.dumps({{
 }}))
 """
         value = _subprocess_json(source)
-        self.assertEqual(value["targets"], 1_540)
+        self.assertEqual(value["targets"], 6_160)
         self.assertEqual(value["shards"], 198)
         self.assertEqual(value["fingerprint"], EXPECTED_PLAN_FINGERPRINT)
         self.assertEqual(value["bounds"], [-28, -19, 23, 28])
@@ -270,12 +275,12 @@ print(json.dumps({{
         self.assertEqual(
             value["scope"],
             {
-                "tiles": 2_114,
-                "nativeTiles": 1_540,
-                "lowerZoomTiles": 574,
-                "allFinalAdjacencies": 4_000,
-                "nativeAdjacencies": 2_964,
-                "nativeCrossShardAdjacencies": 999,
+                "tiles": 8_274,
+                "nativeTiles": 6_160,
+                "lowerZoomTiles": 2_114,
+                "allFinalAdjacencies": 16_088,
+                "nativeAdjacencies": 12_088,
+                "nativeCrossShardAdjacencies": 1_998,
             },
         )
 

@@ -12,7 +12,7 @@ import sys
 import tempfile
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -902,6 +902,7 @@ class _CheckpointSession:
         *,
         magick: str,
         encoder: ImageEncoder | None = None,
+        checkpoint: bool = True,
     ) -> TileArtifact:
         if target not in self.targets:
             raise ValueError(f"Cannot publish a target outside the plan: {target.cell}")
@@ -911,7 +912,8 @@ class _CheckpointSession:
         write_native_master(image, path, magick=magick, encoder=encoder)
         artifact = _artifact_for_file(self.output_root, target)
         self.completed[target.tile] = artifact
-        self._write()
+        if checkpoint:
+            self._write()
         return artifact
 
     def _write(self) -> None:
@@ -1684,6 +1686,9 @@ def run_openmw_production(
                 native_image,
                 magick=magick,
                 encoder=lambda _image, payload=encoded: payload,
+                # Persist the complete batch before reporting progress. Rewriting
+                # a 16k-entry checkpoint per quadrant would dominate large maps.
+                checkpoint=target == shard.targets[-1],
             )
             rendered += 1
         if not retain_raw:
@@ -1770,6 +1775,16 @@ def _default_webp_reader(path: Path, *, magick: str) -> RgbaImage:
     return image
 
 
+def _build_parent_file(job: tuple[Path, TileKey, dict[tuple[int, int], TileKey], str]) -> TileKey:
+    root, parent, children, magick = job
+    images = {
+        quadrant: _default_webp_reader(root / child.relative_path, magick=magick)
+        for quadrant, child in children.items()
+    }
+    write_native_master(compose_parent(images), root / parent.relative_path, magick=magick)
+    return parent
+
+
 def build_lower_zoom_level(
     *,
     tile_root: Path,
@@ -1789,6 +1804,12 @@ def build_lower_zoom_level(
         parent = TileKey(child.z - 1, child.x // 2, child.y // 2)
         quadrant = (child.x - parent.x * 2, child.y - parent.y * 2)
         grouped[parent][quadrant] = child
+    # Each parent depends only on the already completed level. Use separate
+    # processes for the CPU-bound box filter, preserving deterministic XYZ order.
+    if reader is None and encoder is None and len(grouped) >= 32 and NATIVE_TILES_PER_CELL > 1:
+        jobs = ((tile_root, parent, grouped[parent], magick) for parent in sorted(grouped))
+        with ProcessPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
+            return tuple(pool.map(_build_parent_file, jobs))
     read = reader or (lambda path: _default_webp_reader(path, magick=magick))
     parents: list[TileKey] = []
     for parent in sorted(grouped):

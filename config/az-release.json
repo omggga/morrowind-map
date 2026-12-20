@@ -36,6 +36,7 @@
     "Tamriel_Data.omwscripts"
   ],
   "mapKey": "azurian-isles",
+  "nativeZoom": 8,
   "masterSizeExceptions": [
     {
       "actualBytes": 1713532,

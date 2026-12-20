@@ -1,141 +1,136 @@
 {
-  "schemaVersion": 1,
+  "artifacts": {
+    "catalogAudit": {
+      "bytes": 12890,
+      "mediaType": "application/json",
+      "sha256": "082e83f0e8f32e4041736767524bed30010af2ddb3fa1e9e7dd7f0cd47cf078c",
+      "url": "/datasets/metadata/poison-song-26.08/catalogs/3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a/catalog-audit.json"
+    },
+    "locales": [
+      {
+        "artifact": {
+          "bytes": 430196,
+          "mediaType": "application/json",
+          "sha256": "2c2bd0f33d9b5cef3cfe0f30ca946e07fec6bcf14acf8afb737235aab506ee0b",
+          "url": "/datasets/generated/poison-song-26.08/catalogs/3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a/locales/en.json"
+        },
+        "locale": "en"
+      }
+    ],
+    "locations": {
+      "bytes": 2118003,
+      "mediaType": "application/json",
+      "sha256": "6990d34252d988cdaec08ee040bd40c2a1169570cfefdf44564eb3f0c185c479",
+      "url": "/datasets/generated/poison-song-26.08/catalogs/3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a/locations.json"
+    },
+    "tiles": {
+      "manifestUrl": "/datasets/metadata/poison-song-26.08/7b1a2f297390ec8d2181d8a0714aeb99cf9c7cf09749a144b49e2f46ff0f6a61/map-assets.json",
+      "sha256": "8d6931552995b8ff68bab59848faee0e04ce27a79c5064c04de23f92f0e24447"
+    }
+  },
   "datasetId": "poison-song-26.08",
-  "mapKey": "tamriel-rebuilt",
-  "snapshotId": "tr:poison-song-26.08:6964517551e0fcb0",
-  "title": {
-    "en": "Tamriel Rebuilt 26.08 — Poison Song"
-  },
-  "summary": {
-    "en": "The current English Tamriel Rebuilt mainland release with a pinned core-only profile."
-  },
-  "release": {
-    "name": "Poison Song",
-    "version": "26.08",
-    "build": "26.08.23"
-  },
-  "readiness": {
-    "status": "ready",
-    "exactProfile": true,
-    "blockers": [],
-    "warnings": []
-  },
   "localization": {
     "defaultLocale": "en",
     "locales": [
       {
-        "locale": "en",
-        "status": "available",
         "coverage": 1,
-        "fallbackLocale": null
+        "fallbackLocale": null,
+        "locale": "en",
+        "status": "available"
       }
     ]
   },
-  "regions": [
-    {
-      "id": "vvardenfell",
-      "title": {
-        "en": "Vvardenfell"
-      },
-      "kind": "exterior",
-      "status": "available"
+  "map": {
+    "projection": {
+      "cellSize": 8192,
+      "center": [
+        90112,
+        -98304
+      ],
+      "code": "TES3:WORLD",
+      "extent": [
+        -229376,
+        -475136,
+        409600,
+        278528
+      ],
+      "units": "world-units"
     },
-    {
-      "id": "solstheim",
-      "title": {
-        "en": "Solstheim"
-      },
-      "kind": "exterior",
-      "status": "available"
-    },
-    {
-      "id": "tr-mainland",
-      "title": {
-        "en": "TR Mainland"
-      },
-      "kind": "exterior",
-      "status": "available"
+    "tileGrid": {
+      "origin": [
+        -229376,
+        278528
+      ],
+      "resolutions": [
+        2048,
+        1024,
+        512,
+        256,
+        128,
+        64,
+        32,
+        16,
+        8
+      ],
+      "tileSize": 512
     }
-  ],
+  },
+  "mapKey": "tamriel-rebuilt",
   "profile": {
-    "status": "confirmed",
     "contentFiles": [
       {
-        "name": "Morrowind.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": null,
-        "sha256": "5c3c8c2cbd20e25901b59b3ece33d36b7ef0e3d60ad8d11828bcc61a5ead1647",
         "loadOrder": 0,
-        "inclusion": "required",
-        "enabled": true
+        "name": "Morrowind.esm",
+        "sha256": "5c3c8c2cbd20e25901b59b3ece33d36b7ef0e3d60ad8d11828bcc61a5ead1647",
+        "version": null
       },
       {
-        "name": "Tribunal.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": null,
-        "sha256": "2ace511f23cc2a9ddd5f3aa59c7919789b9378cf4b17c8ae3375dd6b782f3f2b",
         "loadOrder": 1,
-        "inclusion": "required",
-        "enabled": true
+        "name": "Tribunal.esm",
+        "sha256": "2ace511f23cc2a9ddd5f3aa59c7919789b9378cf4b17c8ae3375dd6b782f3f2b",
+        "version": null
       },
       {
-        "name": "Bloodmoon.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": null,
-        "sha256": "bd27090d0e6ad4c1bf1abc83f1a2dac56fcc82cae7bfe8263c413fb301801357",
         "loadOrder": 2,
-        "inclusion": "required",
-        "enabled": true
+        "name": "Bloodmoon.esm",
+        "sha256": "bd27090d0e6ad4c1bf1abc83f1a2dac56fcc82cae7bfe8263c413fb301801357",
+        "version": null
       },
       {
-        "name": "Tamriel_Data.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": "26.08",
-        "sha256": "e94ca3a5c62e0228ac3782e813cae58c4e10da2e9e8b7611e0a8f5ff9a98d06f",
         "loadOrder": 3,
-        "inclusion": "required",
-        "enabled": true
+        "name": "Tamriel_Data.esm",
+        "sha256": "e94ca3a5c62e0228ac3782e813cae58c4e10da2e9e8b7611e0a8f5ff9a98d06f",
+        "version": "26.08"
       },
       {
-        "name": "TR_Mainland.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": "26.08",
-        "sha256": "661c96c6aa5e517d897f8b9de93c814d2aca16fd17b6e4ce7869486e3737064b",
         "loadOrder": 4,
-        "inclusion": "required",
-        "enabled": true
+        "name": "TR_Mainland.esm",
+        "sha256": "661c96c6aa5e517d897f8b9de93c814d2aca16fd17b6e4ce7869486e3737064b",
+        "version": "26.08"
       },
       {
-        "name": "TR_Factions.esp",
-        "kind": "esp",
-        "version": "26.08",
-        "sha256": "5a645aae80d02b9634f5da482f97df87fb1cc77aaf20bf0fdb26c272996b671e",
-        "loadOrder": null,
+        "enabled": false,
         "inclusion": "optional",
-        "enabled": false
-      }
-    ],
-    "registeredArchives": [
-      {
-        "name": "Morrowind.bsa",
-        "sha256": "3dcd5e6bfa08245521a53374bf733ee5c920df49103898a15aa31144ad64cf48",
-        "order": 0,
-        "required": true,
-        "registered": true
-      },
-      {
-        "name": "Tribunal.bsa",
-        "sha256": "3901e7a146f7a64a4ae9534c80d5974f7ab15adf5c48c4561d9313c0f7831d69",
-        "order": 1,
-        "required": true,
-        "registered": true
-      },
-      {
-        "name": "Bloodmoon.bsa",
-        "sha256": "7c20956791400d958cb407f0b7c1c19ceaf46719df7eb724d0b450299360bd7c",
-        "order": 2,
-        "required": true,
-        "registered": true
+        "kind": "esp",
+        "loadOrder": null,
+        "name": "TR_Factions.esp",
+        "sha256": "5a645aae80d02b9634f5da482f97df87fb1cc77aaf20bf0fdb26c272996b671e",
+        "version": "26.08"
       }
     ],
     "dataDirectories": [
@@ -158,71 +153,95 @@
     "modules": [
       {
         "id": "tr-factions",
-        "status": "disabled",
         "notes": [
           "The optional faction integration plugin is deliberately excluded from the canonical core-only profile."
-        ]
+        ],
+        "status": "disabled"
       },
       {
         "id": "vanilla-firemoth-patch",
-        "status": "disabled",
         "notes": [
           "The canonical profile uses Tamriel Rebuilt's integrated Firemoth content."
-        ]
-      }
-    ]
-  },
-  "map": {
-    "projection": {
-      "code": "TES3:WORLD",
-      "units": "world-units",
-      "cellSize": 8192,
-      "extent": [-229376, -475136, 409600, 278528],
-      "center": [90112, -98304]
-    },
-    "tileGrid": {
-      "tileSize": 512,
-      "origin": [-229376, 278528],
-      "resolutions": [2048, 1024, 512, 256, 128, 64, 32, 16]
-    }
-  },
-  "artifacts": {
-    "locations": {
-      "url": "/datasets/generated/poison-song-26.08/catalogs/3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a/locations.json",
-      "mediaType": "application/json",
-      "sha256": "6990d34252d988cdaec08ee040bd40c2a1169570cfefdf44564eb3f0c185c479",
-      "bytes": 2118003
-    },
-    "locales": [
-      {
-        "locale": "en",
-        "artifact": {
-          "url": "/datasets/generated/poison-song-26.08/catalogs/3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a/locales/en.json",
-          "mediaType": "application/json",
-          "sha256": "2c2bd0f33d9b5cef3cfe0f30ca946e07fec6bcf14acf8afb737235aab506ee0b",
-          "bytes": 430196
-        }
+        ],
+        "status": "disabled"
       }
     ],
-    "tiles": {
-      "manifestUrl": "/datasets/metadata/poison-song-26.08/93758a5e645013821d99a7989d69f3e4aa39373e2c5cb4b97873da421c5052b2/map-assets.json",
-      "sha256": "b6e8c18b3986b99267eab9f3509a331865e77da978b8652e99054f5c48003de9"
-    },
-    "catalogAudit": {
-      "url": "/datasets/metadata/poison-song-26.08/catalogs/3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a/catalog-audit.json",
-      "mediaType": "application/json",
-      "sha256": "082e83f0e8f32e4041736767524bed30010af2ddb3fa1e9e7dd7f0cd47cf078c",
-      "bytes": 12890
-    }
+    "registeredArchives": [
+      {
+        "name": "Morrowind.bsa",
+        "order": 0,
+        "registered": true,
+        "required": true,
+        "sha256": "3dcd5e6bfa08245521a53374bf733ee5c920df49103898a15aa31144ad64cf48"
+      },
+      {
+        "name": "Tribunal.bsa",
+        "order": 1,
+        "registered": true,
+        "required": true,
+        "sha256": "3901e7a146f7a64a4ae9534c80d5974f7ab15adf5c48c4561d9313c0f7831d69"
+      },
+      {
+        "name": "Bloodmoon.bsa",
+        "order": 2,
+        "registered": true,
+        "required": true,
+        "sha256": "7c20956791400d958cb407f0b7c1c19ceaf46719df7eb724d0b450299360bd7c"
+      }
+    ],
+    "status": "confirmed"
   },
   "provenance": {
     "kind": "generated",
+    "knownIssues": [],
     "notes": [
-      "Extent and center are derived from the effective LAND cell union of the pinned GOTY, Tamriel Data 26.08 and TR 26.08 inputs.",
-      "The sparse z0-z7 basemap is bound to inventory 93758a5e645013821d99a7989d69f3e4aa39373e2c5cb4b97873da421c5052b2 and its passing quality report.",
-      "The generic TES3 catalog contains 4,085 places and 4,902 entrances, with complete English coverage, and is bound to inventory 3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a.",
-      "Generated game-derived tiles remain local ignored artifacts; Git contains compact integrity metadata and audit evidence."
-    ],
-    "knownIssues": []
+      "The existing catalog, coordinates and snapshot are preserved for saved player records.",
+      "OpenMW rendered the basemap from the same release inputs. The tile inventory and quality report identify the new imagery."
+    ]
+  },
+  "readiness": {
+    "blockers": [],
+    "exactProfile": true,
+    "status": "ready",
+    "warnings": []
+  },
+  "regions": [
+    {
+      "id": "vvardenfell",
+      "kind": "exterior",
+      "status": "available",
+      "title": {
+        "en": "Vvardenfell"
+      }
+    },
+    {
+      "id": "solstheim",
+      "kind": "exterior",
+      "status": "available",
+      "title": {
+        "en": "Solstheim"
+      }
+    },
+    {
+      "id": "tr-mainland",
+      "kind": "exterior",
+      "status": "available",
+      "title": {
+        "en": "TR Mainland"
+      }
+    }
+  ],
+  "release": {
+    "build": "26.08.23",
+    "name": "Poison Song",
+    "version": "26.08"
+  },
+  "schemaVersion": 1,
+  "snapshotId": "tr:poison-song-26.08:6964517551e0fcb0",
+  "summary": {
+    "en": "The current English Tamriel Rebuilt mainland release with a pinned core-only profile."
+  },
+  "title": {
+    "en": "Tamriel Rebuilt 26.08 — Poison Song"
   }
 }

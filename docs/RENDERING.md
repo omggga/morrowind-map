@@ -171,10 +171,29 @@ choose a fresh work root when changing the baseline, source profile, or settings
 Compatible renderer checkpoints can be reused after a failed stage; do not edit locks
 or immutable output files to force reuse.
 
+## Refreshing imagery for an active release
+
+Use `--basemap-only` for the same game inputs, catalog and world coordinates.
+For example, to refresh Tamriel Rebuilt with its published game release, run
+
+```bash
+pnpm render:tamriel-rebuilt --basemap-only --work-root local-data/render/hd --render-workers 3 --workers 5
+```
+
+The same flag works on Original and the other province render commands.
+The renderer checks the active release identity and source inputs, renders and
+audits the complete pyramid, and keeps the existing catalog and locale files.
+The new tile inventory and quality report identify the updated imagery.
+The unchanged dataset and snapshot IDs keep existing links, progress, notes,
+personal markers and transport overlays bound to the same places.
+Custom profiles, settings and dataset IDs require the regular release workflow.
+Use `render:use` after inspecting the candidate. Once the new package is
+verified, you can discard that run's temporary work root to reclaim space.
+
 ## Original settings and identity
 
 The published Original dataset remains stable until a reviewed contribution replaces
-its active snapshot. Local rerenders retain `datasetId: original-goty-hd` and derive a
+its active snapshot. Regular local rerenders retain `datasetId: original-goty-hd` and derive a
 new snapshot from the renderer profile and producer source. Settings changes therefore
 cannot silently masquerade as the published snapshot. Existing browser records remain
 bound to their original snapshot and can report a conflict after adoption.
@@ -207,7 +226,7 @@ in configuration files.
 input tree. The canonical load order is Morrowind, Tribunal, Bloodmoon,
 Tamriel_Data, then Cyr_Main. Only Cyr_Main LAND cells become basemap tiles; catalog
 entries outside Cyrodiil are excluded. Rendering uses the exact TR settings,
-512×512 native tiles, z0–z7 pyramid, 3×3-cell batches and the same baked grade,
+512×512 native tiles, z0–z8 pyramid, 3×3-cell batches and the same baked grade,
 stabilization and quality audits.
 
 To rebuild the current release, run these separately and stop on any failure:
@@ -282,7 +301,7 @@ re-extract a verified archive or obtain a fresh download. The 26.09 profile uses
 Tamriel Data 26.08 without master-size exceptions.
 
 Only `Sky_Main.esm` contributes LAND coverage, and only Skyrim locations enter its
-catalog. The shared renderer retains TR's 512-pixel tiles, native zoom 7, 16 world
+catalog. The shared renderer retains TR's 512-pixel tiles, native zoom 8, 8 world
 units per pixel, stabilization and full audit gates. Smoke controls are 3×3 cells
 around Dragonstar (-114, 12), Karthwasten (-105, 6), and Karthgad (-102, 12).
 For a single sample, use `pnpm render:smoke home-of-nords --control dragonstar`.
@@ -327,7 +346,7 @@ Optional MWSE/OpenMW addons, footsteps, splash art and OAAB
 replacer patches are not mounted for rendering.
 
 The profile uses the same renderer and quality settings as TR Mainland: 512×512
-native tiles, z0–z7, 3×3-cell batches, baked grading, stabilization and full audits.
+native tiles, z0–z8, 3×3-cell batches, baked grading, stabilization and full audits.
 Smoke samples cover Azura (87, -75), the Isles of Dusk (87, -72), and Bnay (84, -84).
 Run each command only after the preceding one succeeds:
 
@@ -365,7 +384,7 @@ after Morrowind, Tribunal and Bloodmoon without Tamriel Data or OAAB Data.
 Only its 154 LAND cells define coverage. The catalog excludes base-game
 destinations outside the archipelago.
 
-This profile alone requests `nativeZoom: 8`. OpenMW captures each cell at
+All active maps use native XYZ level 8. OpenMW captures each cell at
 1024×1024 with a 16-pixel gutter on each side. Each capture supplies four
 512×512 XYZ tiles in north-west, north-east, south-west, south-east order.
 The pyramid contains 616 native tiles and 222 lower-level tiles. The audit
@@ -385,7 +404,7 @@ Keep source archives and extracted files local.
 
 ## Release identity and future versions
 
-With an active TR, Cyrodiil, Home of the Nords, Lyithdonea or Sea of Destiny profile, a local rebuild uses
+With an active TR, Cyrodiil, Home of the Nords, Lyithdonea or Sea of Destiny profile, a regular local rebuild uses
 `<active-datasetId>-local` and a newly
 derived snapshot. Its generated profile removes the published `adoptedSnapshotId`,
 normalizes source paths, and retains all pinned hashes and master-size exceptions.

@@ -13,11 +13,12 @@ from tools.land_renderer.tiles import TileGrid
 DATASET_ID = "original-goty-hd"
 SNAPSHOT_ID = "original:goty:8b2690c0ce1c954e"
 PINNED_PROFILE_FINGERPRINT = (
-    "8b2690c0ce1c954e603d317728b19339f4b985ce3c362b0bc0eee93b3841b2a7"
+    "f659fb6dbd4e4104b3f7321fba43b2495c232c08ae1a79cebfffe15d577e5441"
 )
 WORLD_EXTENT = (-229_376, -155_648, 196_608, 237_568)
 ORIGINAL_TILE_ORIGIN = (-229_376, 237_568)
-EXPECTED_TILE_COUNTS = {0: 1, 1: 1, 2: 4, 3: 10, 4: 33, 5: 115, 6: 410, 7: 1540}
+NATIVE_ZOOM = 8
+EXPECTED_TILE_COUNTS = {0: 1, 1: 1, 2: 4, 3: 10, 4: 33, 5: 115, 6: 410, 7: 1540, 8: 6160}
 EXPECTED_ADJACENCIES = {
     (0, "east"): 0,
     (0, "north"): 0,
@@ -35,17 +36,19 @@ EXPECTED_ADJACENCIES = {
     (6, "north"): 383,
     (7, "east"): 1478,
     (7, "north"): 1486,
+    (8, "east"): 6036,
+    (8, "north"): 6052,
 }
-EXPECTED_TOTAL_TILES = 2_114
-EXPECTED_NATIVE_TILES = 1_540
+EXPECTED_TOTAL_TILES = 8_274
+EXPECTED_NATIVE_TILES = 6_160
 EXPECTED_SHARDS = 198
-EXPECTED_TOTAL_ADJACENCIES = 4_000
-EXPECTED_NATIVE_ADJACENCIES = 2_964
-EXPECTED_NATIVE_CROSS_SHARD = 999
-EXPECTED_PLAN_FINGERPRINT = "9ad7c36652b18615234819aba986df32a89125b1365d47eddef0f847af90886c"
+EXPECTED_TOTAL_ADJACENCIES = 16_088
+EXPECTED_NATIVE_ADJACENCIES = 12_088
+EXPECTED_NATIVE_CROSS_SHARD = 1_998
+EXPECTED_PLAN_FINGERPRINT = "1eae2fb10fce531b3002e6c6493bc5a5b1a3a1a029d63c57c1d018557ade8e0a"
 PINNED_RAW_PROBE_IDS = (
-    "7/25/30:north:7/25/29",
-    "7/2/0:east:7/3/0",
+    "8/50/60:north:8/50/59",
+    "8/5/0:east:8/6/0",
 )
 AUDIT_VERSION = "original-goty-basemap-quality-binary-alpha-v1"
 DEFAULT_IMAGE = "morrowind-map-openmw:0.51.0-original-hd-v1"
@@ -127,6 +130,7 @@ def activate() -> tuple[ModuleType, ModuleType, ModuleType, ModuleType]:
 
     sys.modules["tools.openmw_renderer.profile"] = profile
     production = importlib.import_module("tools.openmw_renderer.production")
+    production.configure_native_zoom(NATIVE_ZOOM)
     production.DATASET_ID = DATASET_ID
     production.SNAPSHOT_ID = SNAPSHOT_ID
     production.PINNED_PROFILE_FINGERPRINT = PINNED_PROFILE_FINGERPRINT
@@ -142,8 +146,12 @@ def activate() -> tuple[ModuleType, ModuleType, ModuleType, ModuleType]:
     # The pinned Original profile fingerprint was derived from this exact
     # config.  Do not inherit Poison-specific fallback mutations here.
     production.render_production_openmw_cfg = profile.render_openmw_cfg
+    production.render_settings_cfg = profile.render_settings_cfg
 
     publish = importlib.import_module("tools.openmw_renderer.publish")
+    publish.TILE_RESOLUTIONS = tuple(
+        production.POISON_SONG_TILE_GRID.units_per_pixel(z) for z in range(NATIVE_ZOOM + 1)
+    )
     publish.TILE_PYRAMID_ID = f"{DATASET_ID}.basemap"
     publish.TILE_REGIONS = ("vvardenfell", "solstheim")
     publish.EXPECTED_TILE_COUNTS = EXPECTED_TILE_COUNTS
@@ -194,9 +202,8 @@ def activate() -> tuple[ModuleType, ModuleType, ModuleType, ModuleType]:
         report = frozen_audit_snapshot(*args, **kwargs)
         core = {key: value for key, value in report.items() if key != "auditSha256"}
         core["limitations"] = [
-            "The 32px raw gutters are retained only for the deterministic raw-probe sample, not all 198 Original GOTY production shards.",
-            "Every final adjacency is audited; raw duplicate-gutter equality is re-rendered for 16 deterministic Original GOTY cross-shard controls.",
-            "Tribunal contributes records and assets but no exterior LAND; Mournhold therefore requires a separate interior inset and is outside this exterior basemap.",
+            *report["limitations"],
+            "Tribunal contributes records and assets but no exterior LAND. Mournhold requires a separate interior inset and is outside this exterior basemap.",
         ]
         return audit.report_with_hash(core)
 

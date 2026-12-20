@@ -75,9 +75,9 @@ separate avoids mixing the mod's relocated islands with other landmasses.
 
 ## Basemap and catalog
 
-The basemap is a sparse lossless WebP pyramid with 512×512 tiles. Sea of Destiny uses XYZ levels 0–8. The other maps use levels 0–7. The manifest declares a top-left XYZ grid and coverage, so coordinates outside that coverage do not generate unnecessary HTTP requests. The producer bakes in color and alpha.
+Each basemap is a sparse lossless WebP pyramid with 512×512 tiles at XYZ levels 0–8. OpenMW renders each exterior cell at 1024×1024, yielding four native tiles at level 8. The manifest declares a top-left XYZ grid and coverage, so coordinates outside that coverage do not generate unnecessary HTTP requests. The producer bakes in color and alpha.
 
-The view uses the same scale on every map. A shared link at z8 shows a 1.1× enlargement of z7. A link at z9 shows the same area as a 2.2× enlargement of z7. At z9, Sea of Destiny loads four times as many source pixels from XYZ level 8 with only 1.1× magnification. Existing links keep their center and framing.
+The view uses the same scale on every map. A shared link at z8 shows a 1.1× enlargement of z7. At z9 the viewer loads native XYZ level 8 with 1.1× magnification, preserving the previous center and framing with four times as many source pixels. The tile inventory identifies an imagery change independently of the catalog snapshot used by saved progress.
 
 The catalog merges TES3 records according to load-order semantics, including overrides and deletions. The runtime receives:
 

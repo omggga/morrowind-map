@@ -142,7 +142,7 @@ def install(
             for entry in entries
             if int(entry["z"]) == publish.NATIVE_ZOOM
         }
-        if native_tiles != {production.native_tile_for_cell(cell) for cell in cells}:
+        if native_tiles != {tile for cell in cells for tile in production.native_tiles_for_cell(cell)}:
             raise ValueError("Production plan does not match the native inventory")
         source_scope["shards"] = len(raw_shards)
         source_scope["rawCrossShardProbes"] = publish.EXPECTED_QUALITY_SCOPE[

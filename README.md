@@ -22,7 +22,7 @@ environment: Linux or macOS with a POSIX-compatible shell. CI runs on Linux.
 - pnpm `11.19.0`.
 - Python 3.10+ available as `python3` in the same shell as `node` and `pnpm`.
 - Network access for dependencies and map archives, plus disk space for about
-  3.1 GB of extracted maps, downloaded archives, and a separate production build.
+  11.7 GB of extracted maps, downloaded archives, and a separate production build.
 
 **Native Windows build support is in development and is not currently available.**
 The commands below assume a Unix environment; the dataset tools use Unix-only
@@ -41,7 +41,7 @@ pnpm datasets:download
 pnpm dev
 ```
 
-Open `http://127.0.0.1:5173`. The downloader restores all six maps, approximately 3.1 GB of ready tiles, from the immutable product release selected by `config/dataset-releases.lock.json`. It uses the Python standard library. You can use it without Git LFS, a game installation, Docker or OpenMW. `pnpm dev` does not download missing maps.
+Open `http://127.0.0.1:5173`. The downloader restores all six maps, approximately 11.7 GB of ready tiles, from the immutable product release selected by `config/dataset-releases.lock.json`. It uses the Python standard library. You can use it without Git LFS, a game installation, Docker or OpenMW. `pnpm dev` does not download missing maps.
 
 Public releases can be downloaded without a GitHub account, token, or `gh`: use `pnpm datasets:download --anonymous` to explicitly disable credential lookup. Downloads verify hashes, reuse complete maps and cached archives, and can safely be retried; `--discard-cache` removes verified archives after extraction to save disk space.
 

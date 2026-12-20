@@ -30,6 +30,8 @@ def adapter_arguments(args: argparse.Namespace, target: str, command: str) -> li
     result = [command, "--source-root", str(args.source_root.resolve()),
               "--work-root", str((args.work_root / target).resolve()),
               "--workers", str(args.workers), "--render-workers", str(args.render_workers)]
+    if getattr(args, "basemap_only", False):
+        result.append("--basemap-only")
     if target == "original" and args.settings:
         result += ["--settings", str(args.settings.resolve())]
     if target in RELEASE_PROFILES:
@@ -186,6 +188,8 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--work-root", type=Path, default=REPO_ROOT / "local-data/render")
         command.add_argument("--profile", type=Path, default=None)
         command.add_argument("--dataset-id")
+        command.add_argument("--basemap-only", action="store_true",
+                             help="Refresh imagery for the exact active release and preserve its catalog")
         command.add_argument("--settings", type=Path)
         command.add_argument("--control", help="One named release smoke control; default runs every configured control")
         command.add_argument("--workers", type=positive, default=2)
@@ -206,6 +210,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "use":
         use_candidate(args.public_root)
         return 0
+    if args.basemap_only and (args.profile or args.dataset_id or args.settings):
+        raise ValueError("A basemap-only render requires the unmodified active profile")
     if args.target == "all" and (args.profile or args.dataset_id):
         raise ValueError("--profile and --dataset-id require a single release target")
     targets = TARGETS if args.target == "all" else (args.target,)

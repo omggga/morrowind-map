@@ -80,15 +80,13 @@ describe('basemap presentation preview', () => {
       expect(sourceGrid.getZForResolution(resolution)).toBe(7);
     }
 
-    const seaOfDestiny = {
+    const detailedPyramid = {
       ...sourcePyramid,
-      id: 'sea-of-destiny-1.1c.basemap',
-      regionIds: ['sea-of-destiny'],
       resolutions: [...sourcePyramid.resolutions, 8],
       maxZoom: 8,
     };
-    const detailedView = createOverscaledViewResolutions(seaOfDestiny);
-    const detailedGrid = createTes3TileGrid(seaOfDestiny);
+    const detailedView = createOverscaledViewResolutions(detailedPyramid);
+    const detailedGrid = createTes3TileGrid(detailedPyramid);
     expect(detailedView).toEqual(viewResolutions);
     expect(detailedView.slice(7).map((resolution) => detailedGrid.getZForResolution(resolution)))
       .toEqual([7, 7, 8]);

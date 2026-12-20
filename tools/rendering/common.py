@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,19 @@ def safe_path(path: Path, boundary: Path) -> Path:
 
 def atomic_copy(source: Path, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "darwin" and source.suffix == ".webp":
+        # APFS clones isolate candidate edits without duplicating whole pyramids.
+        # Fall back to the portable copy on unsupported or cross-volume paths.
+        import ctypes
+
+        clone = getattr(ctypes.CDLL(None), "clonefile", None)
+        path = target.with_name(f".clone-{secrets.token_hex(12)}")
+        if clone is not None and clone(os.fsencode(source), os.fsencode(path), 0) == 0:
+            try:
+                os.replace(path, target)
+            finally:
+                path.unlink(missing_ok=True)
+            return
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:

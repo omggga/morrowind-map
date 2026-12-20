@@ -1,8 +1,8 @@
 """Run the existing Original renderer with an isolated, reproducible local profile.
 
-The shipped Original entry points retain their frozen identity. This adapter
-binds settings and producer changes to a new snapshot while retaining the exact
-English GOTY inputs and the established tile geometry and quality gates.
+Local experiments bind settings and producer changes to a new snapshot.
+The pinned basemap-only update preserves the existing GOTY catalog and
+its player records, with a separate audited inventory for the new tiles.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def settings_text(path: Path | None) -> str:
     parser.read_string(default)
     parser.read_string(override)
     for name, expected in (
-        ("local map resolution", "512"),
+        ("local map resolution", "1024"),
         ("local map widget size", "512"),
         ("max local viewing distance", "1"),
     ):
@@ -83,9 +83,14 @@ def _activate(args: argparse.Namespace, *, source: bool = True) -> tuple[Any, ..
         inputs, asset_audit=assets,
         openmw_cfg=profile.render_openmw_cfg(), settings_cfg=settings,
     )
-    snapshot = snapshot_identity(
-        fingerprint, production.production_source_fingerprint(REPO_ROOT),
-    )
+    if args.basemap_only:
+        if fingerprint != bootstrap.PINNED_PROFILE_FINGERPRINT:
+            raise ValueError("A basemap-only update requires the pinned Original render profile")
+        snapshot = bootstrap.SNAPSHOT_ID
+    else:
+        snapshot = snapshot_identity(
+            fingerprint, production.production_source_fingerprint(REPO_ROOT),
+        )
     for module in (production, publish, stabilize, audit):
         module.SNAPSHOT_ID = snapshot
     production.PINNED_PROFILE_FINGERPRINT = fingerprint
@@ -96,6 +101,8 @@ def _activate(args: argparse.Namespace, *, source: bool = True) -> tuple[Any, ..
     plan = production.plan_report(cells)
     if plan["targetCount"] != bootstrap.EXPECTED_NATIVE_TILES or plan["shardCount"] != bootstrap.EXPECTED_SHARDS:
         raise ValueError("Original coverage differs from the pinned English GOTY tile topology")
+    if args.basemap_only and plan["planFingerprint"] != bootstrap.EXPECTED_PLAN_FINGERPRINT:
+        raise ValueError("Original basemap does not match the pinned GOTY render plan")
     publish.EXPECTED_PLAN_FINGERPRINT = plan["planFingerprint"]
     from tools.catalog_pipeline import original as catalog
     catalog.SNAPSHOT_ID = snapshot
@@ -126,30 +133,46 @@ def _artifact(path: Path, public: Path) -> dict[str, object]:
     }
 
 
-def _assemble_candidate(work: Path, snapshot: str) -> dict[str, object]:
+def _assemble_candidate(work: Path, snapshot: str, *, basemap_only: bool) -> dict[str, object]:
     from tools.deployment.upload_datasets import build_dataset_plan
 
     public = _candidate_tree(work)
     datasets = public / "datasets"
     prepared = json.loads((work / "prepared.json").read_bytes())
-    catalog = json.loads((work / "catalog-prepared.json").read_bytes())
     manifest_path = datasets / "manifests/original-goty-hd.json"
     manifest = json.loads(manifest_path.read_bytes())
-    manifest["snapshotId"] = snapshot
     tiles = datasets / "metadata/original-goty-hd" / prepared["inventorySha256"] / "map-assets.json"
-    catalog_root = Path(catalog["generatedRoot"])
-    audit = Path(catalog["metadataRoot"]) / "catalog-audit.json"
-    manifest["artifacts"] = {
-        "locations": _artifact(catalog_root / "locations.json", public),
-        "locales": [{"locale": "en", "artifact": _artifact(catalog_root / "locales/en.json", public)}],
-        "catalogAudit": _artifact(audit, public),
-        "tiles": {"manifestUrl": "/" + tiles.relative_to(public).as_posix(),
-                  "sha256": hashlib.sha256(tiles.read_bytes()).hexdigest()},
+    assets = tiles.read_bytes()
+    pyramid = json.loads(assets)["tilePyramids"][0]
+    grid = manifest["map"]["tileGrid"]
+    if (pyramid["extent"] != manifest["map"]["projection"]["extent"]
+            or pyramid["origin"] != grid["origin"] or pyramid["tileSize"] != grid["tileSize"]
+            or pyramid["resolutions"][:len(grid["resolutions"])] != grid["resolutions"]):
+        raise ValueError("Original basemap would change the existing map projection or zoom scales")
+    grid["resolutions"] = pyramid["resolutions"]
+    if basemap_only:
+        if manifest["snapshotId"] != snapshot:
+            raise ValueError("Original basemap-only update requires the pinned GOTY catalog snapshot")
+        identity_note = "The original GOTY catalog and its snapshot are unchanged for existing player records."
+    else:
+        catalog = json.loads((work / "catalog-prepared.json").read_bytes())
+        catalog_root = Path(catalog["generatedRoot"])
+        audit = Path(catalog["metadataRoot"]) / "catalog-audit.json"
+        manifest["snapshotId"] = snapshot
+        manifest["artifacts"] = {
+            "locations": _artifact(catalog_root / "locations.json", public),
+            "locales": [{"locale": "en", "artifact": _artifact(catalog_root / "locales/en.json", public)}],
+            "catalogAudit": _artifact(audit, public),
+        }
+        identity_note = "The local snapshot binds the settings and producer source."
+    manifest["artifacts"]["tiles"] = {
+        "manifestUrl": "/" + tiles.relative_to(public).as_posix(),
+        "sha256": hashlib.sha256(assets).hexdigest(),
     }
     manifest["provenance"]["notes"] = [
-        "Rendered from the exact six English GOTY source files with an isolated local settings profile.",
-        "The snapshot binds the settings and producer source; execution provenance also binds the image and encoder.",
-        "The complete tile quality audit and catalog validation passed before candidate assembly.",
+        "OpenMW rendered the six pinned English GOTY inputs at 1024×1024 pixels per exterior cell.",
+        identity_note,
+        f"The sparse z0–z8 basemap passed the quality audit for inventory {prepared['inventorySha256']}.",
     ]
     _write_json(manifest_path, manifest)
     plan = build_dataset_plan(public_root=public)
@@ -212,6 +235,8 @@ def _run_stage(args: argparse.Namespace) -> int:
         _write_json(work / "prepared.json", {"inventorySha256": result.inventory_sha256})
         return 0
     if args.command == "catalog":
+        if args.basemap_only:
+            return 0
         output = work / "catalog"
         catalog.build_original_catalog(source_root=args.source_root, output_root=output, repo_root=REPO_ROOT)
         catalog.validate_catalog(output)
@@ -221,7 +246,8 @@ def _run_stage(args: argparse.Namespace) -> int:
         _write_json(work / "catalog-prepared.json", result)
         return 0
     if args.command == "candidate":
-        print(json.dumps(_assemble_candidate(work, production.SNAPSHOT_ID), sort_keys=True))
+        print(json.dumps(_assemble_candidate(work, production.SNAPSHOT_ID, basemap_only=args.basemap_only),
+                         sort_keys=True))
         return 0
     raise ValueError(f"Unknown Original stage: {args.command}")
 
@@ -231,7 +257,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("command", choices=("check", "build", "smoke", "run", *STAGES))
     parser.add_argument("--source-root", type=Path, default=REPO_ROOT / "local-data/inputs")
     parser.add_argument("--work-root", type=Path, default=REPO_ROOT / "local-data/rendering/original")
-    parser.add_argument("--settings", type=Path, help="Local OpenMW INI overrides; the 512px tile grid stays fixed")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--settings", type=Path, help="Local OpenMW INI overrides with a fixed 512px tile grid")
+    profile.add_argument("--basemap-only", action="store_true",
+                         help="Keep the pinned GOTY snapshot and catalog while rebuilding its basemap")
     parser.add_argument("--image", default=DEFAULT_IMAGE)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--render-workers", type=int, default=2)

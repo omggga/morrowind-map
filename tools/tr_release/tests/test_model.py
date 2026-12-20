@@ -67,9 +67,10 @@ class ReleaseProfileTests(unittest.TestCase):
         self.assertEqual(len(profile.required_inputs), 10)
         self.assertEqual(len(profile.smoke_centers), 4)
         self.assertEqual(profile.to_dict(), self.payload)
-        self.assertEqual(profile.native_zoom, 7)
+        self.assertEqual(profile.native_zoom, 8)
+        self.assertEqual(parse_profile({**self.payload, "nativeZoom": 7}).native_zoom, 7)
         with self.assertRaisesRegex(ProfileError, "nativeZoom"):
-            parse_profile({**self.payload, "nativeZoom": 8})
+            parse_profile({**self.payload, "nativeZoom": 9})
 
     def test_home_of_nords_keeps_dependency_land_and_grass_out_of_render(self) -> None:
         profile = load_profile(REPO_ROOT / "config/shotn-release.json")

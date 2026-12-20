@@ -59,19 +59,19 @@ pnpm datasets:verify --package-root local-data/packages/releases/v1.0.1 --lock c
 
 Python 3.10+ is required. No renderer runs during packaging. The directory
 `local-data/packages/releases/v1.0.1/` contains one shared `package-index.json`
-and six map archives.
+and one or more archives per map. The six detailed maps currently use ten archives.
 
-- `morrowind.tar`
-- `tamriel-rebuilt.tar`
+- `morrowind-0001.tar` and `morrowind-0002.tar`
+- `tamriel-rebuilt-0001.tar` through `tamriel-rebuilt-0004.tar`
 - `project-cyrodiil.tar`
 - `home-of-nords.tar`
 - `azurian-isles.tar`
 - `sea-of-destiny-1.1c.tar`
 
 Each archive contains only its map inventory's generated WebP tiles. It uses
-deterministic, uncompressed USTAR; the WebP payloads are already compressed.
-A future larger map uses independent parts such as `tamriel-rebuilt-0001.tar`
-and `tamriel-rebuilt-0002.tar`. Each finished archive is at most 2,137,483,648
+deterministic, uncompressed USTAR because the WebP payloads are already compressed.
+The packer splits large maps into independently verifiable parts and lists
+each one in the lock. Each finished archive is at most 2,137,483,648
 bytes, including headers and padding. A release can contain at most 999 archive
 assets plus its shared index. Source inputs and runtime metadata are never
 packed into the tile archives.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19
+
+### Changed
+
+- See finer detail at maximum zoom on Original GOTY, Tamriel Rebuilt, Project Cyrodiil, Skyrim: Home of the Nords and Lyithdonea. All six maps now use 1024×1024 pixels per exterior cell. Shared links, saved progress, notes and markers keep their original coordinates and catalog bindings.
+
 ## 2026-12-18
 
 ### Added

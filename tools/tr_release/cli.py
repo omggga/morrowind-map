@@ -138,7 +138,34 @@ def _candidate_payload(value: object) -> dict[str, str]:
     }
 
 
-def _read_lock(path: Path, profile: ReleaseProfile) -> dict[str, Any]:
+def _basemap_snapshot(profile: ReleaseProfile, source: Mapping[str, Any]) -> str:
+    """Keep the published catalog identity only for the same game content."""
+    root = _repo_root() / "apps/web/public/datasets"
+    index = json.loads((root / "index.json").read_bytes())
+    dataset = profile.dataset_id
+    expected_url = f"/datasets/manifests/{dataset}.json"
+    if not any(item["datasetId"] == dataset and item["manifestUrl"] == expected_url
+               for item in index["datasets"]):
+        raise ValueError("A basemap refresh requires an active dataset")
+    active = json.loads((root / "manifests" / f"{dataset}.json").read_bytes())
+    # The first four catalogs predate nativeZoom. Their original digests
+    # include every source tree and release field except the new render scale.
+    content = profile.to_dict(include_adopted_snapshot=False)
+    identities = set()
+    for version in (content, {k: v for k, v in content.items() if k != "nativeZoom"}):
+        digest = canonical_json_sha256({"schemaVersion": 1, "profile": version, "source": source})
+        identities.add(f"{profile.snapshot_prefix}:{dataset}:{digest[:16]}")
+    if profile.adopted_snapshot_id:
+        # Poison Song's original catalog predates the versioned profile system.
+        if "tr:poison-song-26.08:210d912bab1efdc2" in identities:
+            identities.add(profile.adopted_snapshot_id)
+    if (active["mapKey"] != profile.map_key or active["datasetId"] != dataset
+            or active["release"] != content["release"] or active["snapshotId"] not in identities):
+        raise ValueError("Basemap-only rendering cannot change the active release or catalog sources")
+    return active["snapshotId"]
+
+
+def _read_lock(path: Path, profile: ReleaseProfile, *, basemap_only: bool = False) -> dict[str, Any]:
     if path.is_symlink() or not path.is_file():
         raise FileNotFoundError(f"Generated TR release lock is missing or unsafe: {path}")
     payload = path.read_bytes()
@@ -169,7 +196,9 @@ def _read_lock(path: Path, profile: ReleaseProfile) -> dict[str, Any]:
         raise ValueError("TR release lock profile fingerprint is invalid")
     if value.get("derivedSnapshotId") != derived_snapshot:
         raise ValueError("TR release lock derived snapshot is invalid")
-    if value.get("snapshotId") != (profile.adopted_snapshot_id or derived_snapshot):
+    expected_snapshot = (_basemap_snapshot(profile, value["source"]) if basemap_only
+                         else profile.adopted_snapshot_id or derived_snapshot)
+    if value.get("snapshotId") != expected_snapshot or value.get("basemapOnly", False) != basemap_only:
         raise ValueError("TR release lock snapshot identity is invalid")
     if not isinstance(value.get("renderer"), dict) or not isinstance(value.get("catalog"), dict):
         raise ValueError("TR release lock is incomplete: renderer/catalog contracts are required")
@@ -182,11 +211,16 @@ def _context(args: argparse.Namespace, *, require_lock: bool = True) -> Context:
     source_root = _resolved(repo_root, args.source_root)
     lock_path = _resolved(repo_root, args.lock)
     profile = load_profile(profile_path)
-    _assert_future_dataset_id(
-        profile.dataset_id,
-        repo_root / "apps/web/public/datasets/index.json",
-    )
-    lock = _read_lock(lock_path, profile) if require_lock else {}
+    basemap_only = getattr(args, "basemap_only", False)
+    if basemap_only:
+        if (not args.work_root or not args.public_root or args.command.startswith("catalog-")
+                or args.command in {"manifest-build", "release-verify", "activate-local"}
+                or (repo_root / "local-data").resolve() not in _resolved(repo_root, args.work_root).parents
+                or _resolved(repo_root, args.work_root) not in _resolved(repo_root, args.public_root).parents):
+            raise ValueError("Basemap-only stages require an isolated render workspace and candidate")
+    else:
+        _assert_future_dataset_id(profile.dataset_id, repo_root / "apps/web/public/datasets/index.json")
+    lock = _read_lock(lock_path, profile, basemap_only=basemap_only) if require_lock else {}
     work = getattr(args, "work_root", None)
     public = getattr(args, "public_root", None)
     baseline = getattr(args, "baseline_public_root", None)
@@ -384,6 +418,8 @@ def _derive_catalog_contract(
 def _command_check(args: argparse.Namespace) -> int:
     context = _context(args, require_lock=False)
     audit = check_source(context.profile, context.source_root)
+    if getattr(args, "basemap_only", False):
+        _basemap_snapshot(context.profile, audit.to_dict())
     _validated_world(context.profile, context.source_root, audit.to_dict())
     _json_output(
         {
@@ -400,6 +436,9 @@ def _command_lock(args: argparse.Namespace) -> int:
     context = _context(args, require_lock=False)
     generated = generate_release_lock(context.profile, context.source_root)
     value = generated.to_dict()
+    if getattr(args, "basemap_only", False):
+        value["basemapOnly"] = True
+        value["snapshotId"] = _basemap_snapshot(context.profile, value["source"])
     renderer = _derive_renderer_contract(
         profile=context.profile,
         source_root=context.source_root,
@@ -765,6 +804,7 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument("--work-root", type=Path)
     common.add_argument("--public-root", type=Path)
     common.add_argument("--baseline-public-root", type=Path)
+    common.add_argument("--basemap-only", action="store_true")
     common.add_argument("--source-root", type=Path, default=repo_root / "local-data/inputs")
     parser = argparse.ArgumentParser(description="Tamriel Rebuilt release workflow")
     subparsers = parser.add_subparsers(dest="command", required=True)
