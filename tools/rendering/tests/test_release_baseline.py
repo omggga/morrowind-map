@@ -12,15 +12,15 @@ from tools.rendering import cli, common
 
 
 class ReleaseBaselineTests(unittest.TestCase):
-    def test_ready_five_map_baseline_preserves_other_maps_after_single_map_adoption(self) -> None:
+    def test_ready_six_map_baseline_preserves_other_maps_after_single_map_adoption(self) -> None:
         fixture = package_fixtures.DatasetPackageTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         root, public = fixture.root, fixture.public
-        for dataset_id in ('second-map', 'third-map', 'fourth-map', 'fifth-map'):
+        for dataset_id in ('second-map', 'third-map', 'fourth-map', 'fifth-map', 'sixth-map'):
             fixture.add_map(dataset_id, [fixture.webp(24)])
         before = build_dataset_plan(public_root=public)
-        self.assertEqual(len(before['datasets']), 5)
+        self.assertEqual(len(before['datasets']), 6)
         original_bytes = {
             entry['path']: (public / 'datasets/generated' / entry['path']).read_bytes()
             for entry in before['files']

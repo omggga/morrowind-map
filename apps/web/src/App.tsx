@@ -59,13 +59,8 @@ function mapUrlStatesEqual(left: MapUrlState, right: MapUrlState): boolean {
 }
 
 function landingChoices(datasets: readonly DatasetManifest[]): readonly DatasetManifest[] {
-  const original = datasets.find(({ mapKey }) => mapKey === 'original');
-  const tamrielRebuilt = datasets.find(({ mapKey }) => mapKey === 'tamriel-rebuilt');
-  const projectCyrodiil = datasets.find(({ mapKey }) => mapKey === 'project-cyrodiil');
-  const homeOfNords = datasets.find(({ mapKey }) => mapKey === 'home-of-nords');
-  const azurianIsles = datasets.find(({ mapKey }) => mapKey === 'azurian-isles');
-  return [original, tamrielRebuilt, projectCyrodiil, homeOfNords, azurianIsles].filter(
-    (dataset): dataset is DatasetManifest => dataset !== undefined,
+  return datasets.filter(
+    (dataset, index) => datasets.findIndex(({ mapKey }) => mapKey === dataset.mapKey) === index,
   );
 }
 
@@ -415,7 +410,7 @@ export function App() {
         <p>
           Discover high-resolution maps of Morrowind Game of the Year, Tamriel Rebuilt
           {' '}— Poison Song, Project Cyrodiil — Abecean Shores, Skyrim: Home of the Nords
-          {' '}— Dragonstar, and Lyithdonea — The Azurian Isles.
+          {' '}— Dragonstar, Lyithdonea — The Azurian Isles, and Sea of Destiny.
         </p>
         <p>
           Search for towns, caves, ruins, and dungeon entrances, and find your next destination.

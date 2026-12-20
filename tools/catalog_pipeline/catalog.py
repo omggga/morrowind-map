@@ -25,7 +25,10 @@ CLASSIFICATION_POLICY_VERSION = "tes3-place-type-v2"
 REGION_POLICY_VERSION = "tes3-effective-land-source-v1"
 ALIAS_POLICY_VERSION = "tes3-effective-spellings-v1"
 CELL_DELETE_POLICY_VERSION = "tes3-cell-tombstone-v1"
-KNOWN_REGIONS = ("vvardenfell", "solstheim", "tr-mainland", "cyrodiil", "skyrim", "azurian-isles")
+KNOWN_REGIONS = (
+    "vvardenfell", "solstheim", "tr-mainland",
+    "cyrodiil", "skyrim", "azurian-isles", "sea-of-destiny",
+)
 PLACE_TYPES = {
     "settlement",
     "guild",

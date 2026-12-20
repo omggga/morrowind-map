@@ -37,7 +37,9 @@ trees = [
     for item in profile.data_directories
 ]
 tile_counts = {str(zoom): 1 for zoom in range(8)}
+tile_counts["8"] = 4
 adjacencies = {str(zoom): {"east": 0, "north": 0} for zoom in range(8)}
+adjacencies["8"] = {"east": 2, "north": 2}
 lock = {
     "datasetId": profile.dataset_id,
     "snapshotId": profile.adopted_snapshot_id,
@@ -46,23 +48,23 @@ lock = {
     "renderer": {
         "extent": [0, 0, 8192, 8192],
         "origin": [0, 8192],
-        "resolutions": [2048, 1024, 512, 256, 128, 64, 32, 16],
+        "resolutions": [2048, 1024, 512, 256, 128, 64, 32, 16, 8],
         "planFingerprint": "b" * 64,
         "tileCounts": tile_counts,
         "adjacencies": adjacencies,
         "scope": {
-            "tiles": 8,
-            "nativeTiles": 1,
-            "lowerZoomTiles": 7,
+            "tiles": 12,
+            "nativeTiles": 4,
+            "lowerZoomTiles": 8,
             "shards": 1,
-            "allFinalAdjacencies": 0,
-            "nativeAdjacencies": 0,
+            "allFinalAdjacencies": 4,
+            "nativeAdjacencies": 4,
             "nativeCrossShardAdjacencies": 0,
             "rawCrossShardProbes": 16,
         },
         "pinnedRawProbeIds": [
-            "7/0/0:east:7/1/0",
-            "7/0/1:north:7/0/0",
+            "8/0/0:east:8/1/0",
+            "8/0/1:north:8/0/0",
         ],
     },
     "catalog": {
@@ -101,8 +103,8 @@ print(json.dumps({
         self.assertEqual(value["snapshot"], "tr:poison-song-26.08:6964517551e0fcb0")
         self.assertEqual(value["image"], "morrowind-map-openmw:0.51.0-tr")
         self.assertEqual(value["extent"], [0, 0, 8192, 8192])
-        self.assertEqual(value["tileCounts"], {str(zoom): 1 for zoom in range(8)})
-        self.assertEqual(value["scope"]["nativeTiles"], 1)
+        self.assertEqual(value["tileCounts"], {**{str(zoom): 1 for zoom in range(8)}, "8": 4})
+        self.assertEqual(value["scope"]["nativeTiles"], 4)
         self.assertEqual(
             value["catalogInputs"],
             [

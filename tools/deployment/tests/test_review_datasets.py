@@ -49,19 +49,20 @@ def write_tree(root: Path, *, dataset_id: str = 'test-dataset', tile: bytes | No
 
 class DatasetReviewTests(unittest.TestCase):
     def test_changed_tile_is_paired_across_inventory_and_dataset_version(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            before = b'RIFF\x04\0\0\0WEBP'
-            after = before + b'changed'
-            write_tree(root / 'base', dataset_id='old-26', map_key='tamriel-rebuilt', tile=before)
-            write_tree(root / 'candidate', dataset_id='new-27', map_key='tamriel-rebuilt', tile=after, inventory='e' * 64)
-            summary = review_datasets(base_public_root=root / 'base', candidate_public_root=root / 'candidate', output_dir=root / 'review', base_sha='a' * 40, candidate_sha='b' * 40)
-            self.assertEqual(summary['counts']['tiles'], {'added': 0, 'removed': 0, 'changed': 1, 'unchanged': 0})
-            change = summary['tileChanges'][0]
-            self.assertEqual([change['z'], change['x'], change['y']], [0, 0, 0])
-            self.assertEqual((root / 'review' / change['before']['previewImage']).read_bytes(), before)
-            self.assertEqual((root / 'review' / change['after']['previewImage']).read_bytes(), after)
-            self.assertEqual(summary['datasets'][0]['matchReason'], 'unique-mapKey')
+        for map_key in ('tamriel-rebuilt', 'sea-of-destiny'):
+            with self.subTest(map_key=map_key), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                before = b'RIFF\x04\0\0\0WEBP'
+                after = before + b'changed'
+                write_tree(root / 'base', dataset_id='old-26', map_key=map_key, tile=before)
+                write_tree(root / 'candidate', dataset_id='new-27', map_key=map_key, tile=after, inventory='e' * 64)
+                summary = review_datasets(base_public_root=root / 'base', candidate_public_root=root / 'candidate', output_dir=root / 'review', base_sha='a' * 40, candidate_sha='b' * 40)
+                self.assertEqual(summary['counts']['tiles'], {'added': 0, 'removed': 0, 'changed': 1, 'unchanged': 0})
+                change = summary['tileChanges'][0]
+                self.assertEqual([change['z'], change['x'], change['y']], [0, 0, 0])
+                self.assertEqual((root / 'review' / change['before']['previewImage']).read_bytes(), before)
+                self.assertEqual((root / 'review' / change['after']['previewImage']).read_bytes(), after)
+                self.assertEqual(summary['datasets'][0]['matchReason'], 'unique-mapKey')
 
     def test_places_names_field_changes_and_html_are_escaped(self):
         with tempfile.TemporaryDirectory() as temporary:

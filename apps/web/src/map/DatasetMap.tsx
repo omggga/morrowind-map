@@ -249,11 +249,10 @@ function regionNavigationView(
 ): MapUrlView | null {
   const clampZoom = (zoom: number) => Math.min(maximumZoom, Math.max(minimumZoom, zoom));
   if (regionId === 'all') {
+    const isProvince = dataset.mapKey !== 'original' && dataset.mapKey !== 'tamriel-rebuilt';
     return {
       center: [...dataset.map.projection.center],
-      zoom: clampZoom(DEFAULT_MAP_ZOOM + (
-        dataset.mapKey === 'home-of-nords' || dataset.mapKey === 'project-cyrodiil' || dataset.mapKey === 'azurian-isles' ? 1 : 0
-      )),
+      zoom: clampZoom(DEFAULT_MAP_ZOOM + (isProvince ? 1 : 0)),
     };
   }
   if (dataset.mapKey === 'tamriel-rebuilt' && regionId === 'tr-mainland') {

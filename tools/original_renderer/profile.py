@@ -192,7 +192,7 @@ preload num threads = 1
 scaling factor = 1.0
 
 [Map]
-local map resolution = 512
+local map resolution = 1024
 local map widget size = 512
 max local viewing distance = 1
 

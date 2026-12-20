@@ -21,14 +21,15 @@ class LocalOriginalProfileTests(unittest.TestCase):
             effective = configparser.ConfigParser(interpolation=None)
             effective.read_string(settings_text(settings))
         self.assertEqual(effective.get("Video", "antialiasing"), "4")
-        self.assertEqual(effective.get("Map", "local map resolution"), "512")
+        self.assertEqual(effective.get("Map", "local map resolution"), "1024")
+        self.assertEqual(effective.get("Map", "local map widget size"), "512")
         self.assertEqual(effective.get("Cells", "preload enabled"), "false")
 
     def test_override_cannot_change_the_published_tile_geometry(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             settings = Path(directory) / "settings.cfg"
-            settings.write_text("[Map]\nlocal map resolution = 1024\n")
-            with self.assertRaisesRegex(ValueError, "must remain 512"):
+            settings.write_text("[Map]\nlocal map resolution = 512\n")
+            with self.assertRaisesRegex(ValueError, "must remain 1024"):
                 settings_text(settings)
 
     def test_settings_reject_symlinks_and_malformed_configuration(self) -> None:

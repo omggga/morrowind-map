@@ -328,13 +328,14 @@ class DatasetPackageTests(unittest.TestCase):
             self.assertEqual(main(['pack', 'missing-map', '--release', 'v1.0.0', '--repo-root', str(self.root)]), 1)
         self.assertFalse((self.root / '.git').exists())
 
-    def test_product_release_has_one_index_and_short_archives_for_all_maps(self) -> None:
+    def test_product_release_has_one_index_and_canonical_archives_for_all_maps(self) -> None:
         self.add_map('poison-song-26.08', [self.webp(30)])
+        self.add_map('sea-of-destiny-1.1c', [self.webp(31)])
         before = build_dataset_plan(public_root=self.public)
         result = pack_datasets(repo_root=self.root, selector='all', bootstrap=True, release='v1.0.0')
         package_root = Path(result['packageRoot'])
         self.assertEqual(sorted(p.name for p in package_root.iterdir()),
-                         ['package-index.json', 'tamriel-rebuilt.tar', 'test-dataset.tar'])
+                         ['package-index.json', 'sea-of-destiny-1.1c.tar', 'tamriel-rebuilt.tar', 'test-dataset.tar'])
         lock = parse_lock((package_root / 'package-index.json').read_bytes())
         self.assertEqual(lock['schemaVersion'], 2)
         self.assertEqual({e['releaseTag'] for e in lock['tileSets']}, {'v1.0.0'})
@@ -349,7 +350,7 @@ class DatasetPackageTests(unittest.TestCase):
             def fetch(self, entry, part):
                 return (package_root / part['name']).open('rb')
         restored = download_datasets(repo_root=self.root, lock_path=Path(result['lockPath']), client=LocalRelease())
-        self.assertEqual(restored['downloaded'], 2)
+        self.assertEqual(restored['downloaded'], 3)
         self.assertEqual(build_dataset_plan(public_root=self.public), before)
 
     def test_product_version_cannot_be_reused_for_changed_inventory(self) -> None:

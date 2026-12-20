@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-19
+
+### Changed
+
+- See finer detail at maximum zoom on Original GOTY, Tamriel Rebuilt, Project Cyrodiil, Skyrim: Home of the Nords and Lyithdonea. All six maps now use 1024×1024 pixels per exterior cell. Shared links, saved progress, notes and markers keep their original coordinates and catalog bindings.
+
+## 2026-12-18
+
+### Added
+
+- Explore Sea of Destiny as a sixth map with searchable locations, entrances and shareable views. The map uses the PMR 1.1c main file with SoD Complete.
+- See finer details at maximum zoom in Sea of Destiny. Existing map links keep their original scale.
+
 ## 2026-09-16
 
 ### Added

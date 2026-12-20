@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
 from pathlib import Path
 from typing import Sequence
 
-from tools.rendering.common import REPO_ROOT, copy_public_tree, run_module, write_json
+from tools.rendering.common import REPO_ROOT, copy_public_tree, run_module, safe_path, write_json
 from tools.tr_release.model import load_profile
 
 
@@ -20,6 +21,7 @@ NORMALIZED_DIRECTORIES = {
     "home-of-nords-core": "home-of-nords/00 Core",
     "oaab-data": "oaab-data/00 Core",
     "azurian-isles-core": "azurian-isles/00 Core",
+    "sea-of-destiny-core": "sea-of-destiny/00 Core",
 }
 RUN_STAGES = (
     "plan", "renderer-smoke", "renderer-render", "renderer-finalize",
@@ -54,6 +56,42 @@ def prepare_profile(profile_path: Path, work_root: Path, dataset_id: str | None)
     return target
 
 
+def refresh_basemap(public: Path, work: Path) -> None:
+    """Replace just the audited tile descriptor in an isolated active catalog."""
+    lock = json.loads((work / "release.lock.json").read_bytes())
+    if lock.get("basemapOnly") is not True:
+        raise ValueError("A basemap refresh requires a basemap-only lock")
+    dataset = lock["datasetId"]
+    root = public / "datasets"
+    manifest_path = safe_path(root / "manifests" / f"{dataset}.json", root)
+    manifest = json.loads(manifest_path.read_bytes())
+    inventory = json.loads((work / "release" / dataset / "inventory.json").read_bytes())
+    tiles = safe_path(root / "metadata" / dataset / inventory["inventorySha256"] / "map-assets.json", root)
+    payload = tiles.read_bytes()
+    assets = json.loads(payload)
+    pyramid, = assets["tilePyramids"]
+    grid = manifest["map"]["tileGrid"]
+    if (any(item["datasetId"] != dataset or item["snapshotId"] != lock["snapshotId"]
+            for item in (manifest, inventory, assets))
+            or manifest["mapKey"] != lock["mapKey"]
+            or pyramid["extent"] != manifest["map"]["projection"]["extent"]
+            or pyramid["origin"] != grid["origin"] or pyramid["tileSize"] != grid["tileSize"]
+            or pyramid["resolutions"][:len(grid["resolutions"])] != grid["resolutions"]
+            or pyramid["resolutions"] != lock["renderer"]["resolutions"]
+            or pyramid["integrity"]["inventorySha256"] != inventory["inventorySha256"]):
+        raise ValueError("New tiles do not match the active snapshot, geometry or release lock")
+    grid["resolutions"] = pyramid["resolutions"]
+    manifest["artifacts"]["tiles"] = {
+        "manifestUrl": "/" + tiles.relative_to(public).as_posix(),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+    }
+    manifest["provenance"]["notes"] = [
+        "The existing catalog, coordinates and snapshot are preserved for saved player records.",
+        "OpenMW rendered the basemap from the same release inputs. The tile inventory and quality report identify the new imagery.",
+    ]
+    write_json(manifest_path, manifest)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("check", "build", "smoke", "run"))
@@ -61,6 +99,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--work-root", type=Path, default=REPO_ROOT / "local-data/render/tamriel-rebuilt")
     parser.add_argument("--profile", type=Path, default=REPO_ROOT / "config/tr-release.json")
     parser.add_argument("--dataset-id")
+    parser.add_argument("--basemap-only", action="store_true")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--render-workers", type=int, default=2)
     parser.add_argument("--control", help="Run a single named control for the smoke command")
@@ -83,7 +122,14 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     for protected in (source, baseline, published):
         if work == protected or protected in work.parents or work in protected.parents:
             raise ValueError("Work root must be separate from input and baseline/public trees")
-    profile = prepare_profile(args.profile.resolve(), work, args.dataset_id)
+    basemap_only = getattr(args, "basemap_only", False)
+    if basemap_only:
+        if args.dataset_id:
+            raise ValueError("A basemap-only render must retain the active dataset ID")
+        profile = work / "profile.json"
+        write_json(profile, load_profile(args.profile.resolve()).to_dict())
+    else:
+        profile = prepare_profile(args.profile.resolve(), work, args.dataset_id)
     candidate = work / "candidate/apps/web/public"
     immutable_baseline = work / "baseline/apps/web/public"
     lock = work / "release.lock.json"
@@ -92,6 +138,8 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "--work-root", str(work), "--public-root", str(candidate),
         "--baseline-public-root", str(immutable_baseline),
     ]
+    if basemap_only:
+        common.append("--basemap-only")
 
     def stage(name: str, extra: Sequence[str] = ()) -> None:
         run_module("tools.tr_release.cli", [name, *common, *extra])
@@ -111,15 +159,23 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     elif args.command == "smoke":
         stage("renderer-smoke", ["--control", args.control] if args.control else [])
     else:
-        copy_public_tree(baseline, immutable_baseline)
-        copy_public_tree(immutable_baseline, candidate)
+        if basemap_only:
+            copy_public_tree(baseline, candidate)
+        else:
+            copy_public_tree(baseline, immutable_baseline)
+            copy_public_tree(immutable_baseline, candidate)
         for name in RUN_STAGES:
             extra: list[str] = []
-            if name in {"renderer-render", "renderer-stabilize", "renderer-audit"}:
+            if name == "renderer-render" and basemap_only:
+                extra.extend(["--workers", str(args.render_workers)])
+            elif name in {"renderer-render", "renderer-stabilize", "renderer-audit"}:
                 extra.extend(["--workers", str(args.workers)])
             if name == "renderer-audit":
                 extra.extend(["--render-workers", str(args.render_workers)])
             stage(name, extra)
+            if basemap_only and name == "dataset-prepare":
+                refresh_basemap(candidate, work)
+                break
         result["publicRoot"] = str(candidate)
         write_json(work / "receipt.json", result)
     return result

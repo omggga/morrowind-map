@@ -67,6 +67,10 @@ class ReleaseProfileTests(unittest.TestCase):
         self.assertEqual(len(profile.required_inputs), 10)
         self.assertEqual(len(profile.smoke_centers), 4)
         self.assertEqual(profile.to_dict(), self.payload)
+        self.assertEqual(profile.native_zoom, 8)
+        self.assertEqual(parse_profile({**self.payload, "nativeZoom": 7}).native_zoom, 7)
+        with self.assertRaisesRegex(ProfileError, "nativeZoom"):
+            parse_profile({**self.payload, "nativeZoom": 9})
 
     def test_home_of_nords_keeps_dependency_land_and_grass_out_of_render(self) -> None:
         profile = load_profile(REPO_ROOT / "config/shotn-release.json")
@@ -426,6 +430,18 @@ class CanonicalAndTopologyTests(unittest.TestCase):
         self.assertEqual(topology.native_cross_shard_adjacencies, 1)
         self.assertEqual(topology.probes, ("7/1/1:east:7/2/1",))
         self.assertEqual(topology.to_dict()["totalTiles"], topology.total_tiles)
+
+        profile = load_profile(REPO_ROOT / "config/sod-release.json")
+        self.assertEqual(profile.to_dict()["nativeZoom"], 8)
+        detailed = derive_land_topology(cells, native_zoom=profile.native_zoom)
+        self.assertEqual(detailed.zooms[:-1], topology.zooms)
+        self.assertEqual(detailed.extent, topology.extent)
+        self.assertEqual(detailed.origin, topology.origin)
+        self.assertEqual(detailed.effective_cells, 5)
+        self.assertEqual(detailed.zooms[-1].tile_count, 20)
+        self.assertEqual(detailed.shard_centers, topology.shard_centers)
+        self.assertEqual(detailed.native_cross_shard_adjacencies, 2)
+        self.assertEqual(detailed.probes, ("8/3/2:east:8/4/2", "8/3/3:east:8/4/3"))
 
     def test_land_topology_is_order_independent_and_strict_about_cells(self) -> None:
         cells = ((-2, 3), (0, 0), (4, -1), (1, 0))

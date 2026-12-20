@@ -24,7 +24,7 @@ const entries = configuredRoot
 test('rendered candidate gate requires an explicit public tree', () => {
   test.skip(!configuredRoot, 'Used by the local render workflow.');
   expect(entries.length).toBeGreaterThanOrEqual(2);
-  expect(entries.length).toBeLessThanOrEqual(5);
+  expect(entries.length).toBeLessThanOrEqual(6);
   const keys = entries.map((entry) => readPublic<DatasetManifest>(entry.manifestUrl).mapKey);
   expect(new Set(keys).size).toBe(entries.length);
   expect(keys).toContain('original');
@@ -32,11 +32,11 @@ test('rendered candidate gate requires an explicit public tree', () => {
 });
 
 for (const entry of entries) {
-  test(`renders and searches candidate ${entry.datasetId}`, async ({ page }) => {
+  test(`renders and searches candidate ${entry.datasetId}`, async ({ page }, testInfo) => {
     const manifest = readPublic<DatasetManifest>(entry.manifestUrl);
     const english = manifest.artifacts.locales.find(({ locale }) => locale === 'en');
-    if (!manifest.artifacts.locations || !english?.artifact) {
-      throw new Error('A rendered candidate must contain a catalog and English locale');
+    if (!manifest.artifacts.locations || !english?.artifact || !manifest.artifacts.tiles) {
+      throw new Error('A rendered candidate must contain a catalog, English locale and basemap');
     }
     const locations = readPublic<LocationCatalog>(manifest.artifacts.locations.url);
     const locale = readPublic<PlaceLocaleCatalog>(english.artifact.url);
@@ -64,7 +64,9 @@ for (const entry of entries) {
       z: String(Math.max(5, selected!.minZoom)), place: selected!.id,
     });
     await page.goto(`/?${query}`);
-    await expect(page.getByLabel('Interactive map in TES3 world coordinates')).toBeVisible();
+    const map = page.getByLabel('Interactive map in TES3 world coordinates');
+    await expect(map).toBeVisible();
+    await page.getByRole('button', { name: 'Reject', exact: true }).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     await page.getByRole('searchbox', { name: 'Find a place' }).fill(name);
     await expect(page.locator('button.place-result--selected')).toContainText(name);
@@ -80,19 +82,51 @@ for (const entry of entries) {
         return false;
       }))
     ).toBe(true);
+
+    // At the same public z9 scale, each map must request its finest native XYZ tiles.
+    const nativeZoom = manifest.map.tileGrid.resolutions.length - 1;
+    expect([7, 8]).toContain(nativeZoom);
+    const settlement = locations.places.find((place) => place.type === 'settlement') ?? selected!;
+    const regar = manifest.mapKey === 'sea-of-destiny';
+    const [x, y]: readonly [number, number] = regar
+      ? [-38.5 * manifest.map.projection.cellSize, -28.5 * manifest.map.projection.cellSize]
+      : settlement.mapPosition;
+    if (regar) expect(nativeZoom).toBe(8);
+    query.delete('place');
+    query.set('x', String(Math.round(x)));
+    query.set('y', String(Math.round(y)));
+    query.set('z', '9');
+    const detailedTile = page.waitForResponse((response) =>
+      response.ok() && response.url().includes(`/datasets/generated/${entry.datasetId}/`) &&
+      response.url().includes(`/tiles/${nativeZoom}/`));
+    await page.goto(`/?${query}`);
+    await detailedTile;
+    await expect(map).toHaveAttribute('data-view-z', '9');
+    await expect(map).toHaveAttribute('data-view-x', query.get('x')!);
+    await expect(map).toHaveAttribute('data-view-y', query.get('y')!);
+    await expect(map).toHaveAttribute('data-basemap-loaded', /^[1-9]\d*$/);
+    await expect(map).toHaveAttribute('data-basemap-pending', '0');
+    await page.screenshot({ path: testInfo.outputPath(`${manifest.mapKey}${regar ? '-regar' : ''}-z9.png`) });
     expect(failures).toEqual([]);
     expect(external).toEqual([]);
   });
 }
 
-const provinces = entries.filter((entry) =>
-  ['project-cyrodiil', 'home-of-nords', 'azurian-isles'].includes(readPublic<DatasetManifest>(entry.manifestUrl).mapKey));
+const provinceTitles: Partial<Record<DatasetManifest['mapKey'], string>> = {
+  'project-cyrodiil': 'Project Cyrodiil',
+  'home-of-nords': 'Skyrim: Home of the Nords',
+  'azurian-isles': 'Lyithdonea',
+  'sea-of-destiny': 'Sea of Destiny',
+};
 
-for (const province of provinces) {
+for (const province of entries) {
   const manifest = readPublic<DatasetManifest>(province.manifestUrl);
-  const title = `${manifest.mapKey === 'home-of-nords' ? 'Skyrim: Home of the Nords' : manifest.mapKey === 'azurian-isles' ? 'Lyithdonea' : 'Project Cyrodiil'} — ${manifest.release.name}`;
+  const project = provinceTitles[manifest.mapKey];
+  if (!project) continue;
+  const title = manifest.mapKey === 'sea-of-destiny' ? project : `${project} — ${manifest.release.name}`;
   test(`opens ${manifest.mapKey} closer without a redundant region filter and preserves shared views`, async ({ page }, testInfo) => {
     await page.goto('/');
+    await page.getByRole('button', { name: 'Reject', exact: true }).click();
     await page.getByRole('button', {
       name: `Open map: ${title}`,
     }).click();

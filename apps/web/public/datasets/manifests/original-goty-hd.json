@@ -1,106 +1,109 @@
 {
-  "schemaVersion": 1,
+  "artifacts": {
+    "catalogAudit": {
+      "bytes": 7907,
+      "mediaType": "application/json",
+      "sha256": "46312ba10205a32b47cec07e7d609234646925a7c8ebe9ba0ecb6afb988ab207",
+      "url": "/datasets/metadata/original-goty-hd/catalogs/6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1/catalog-audit.json"
+    },
+    "locales": [
+      {
+        "artifact": {
+          "bytes": 107432,
+          "mediaType": "application/json",
+          "sha256": "5e75464dbf6db5c9a4f668ba7defc3306d14c9d120efb98a65a1767b0fa184df",
+          "url": "/datasets/generated/original-goty-hd/catalogs/6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1/locales/en.json"
+        },
+        "locale": "en"
+      }
+    ],
+    "locations": {
+      "bytes": 522768,
+      "mediaType": "application/json",
+      "sha256": "2f1711b8eb7cea50a7f37fc3b3042ab188268c49bab2f356f1d452c286ca869b",
+      "url": "/datasets/generated/original-goty-hd/catalogs/6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1/locations.json"
+    },
+    "tiles": {
+      "manifestUrl": "/datasets/metadata/original-goty-hd/69fc324dd4925ea46f75ad0229bca4f306e588c25ea5a36d914c9a5da2946f9f/map-assets.json",
+      "sha256": "dd4162ac904a0cd3057fd0c5d8720e3a7e8bcbc4e305c3d203a5ed005176b26d"
+    }
+  },
   "datasetId": "original-goty-hd",
-  "mapKey": "original",
-  "snapshotId": "original:goty:8b2690c0ce1c954e",
-  "title": {
-    "en": "Morrowind Game of the Year — HD"
-  },
-  "summary": {
-    "en": "A high-detail Vvardenfell and Solstheim map rendered from the unmodified English base game and expansions."
-  },
-  "release": {
-    "name": "Morrowind Game of the Year Edition",
-    "version": "1.6.1820",
-    "build": null
-  },
-  "readiness": {
-    "status": "ready",
-    "exactProfile": true,
-    "blockers": [],
-    "warnings": []
-  },
   "localization": {
     "defaultLocale": "en",
     "locales": [
       {
-        "locale": "en",
-        "status": "available",
         "coverage": 1,
-        "fallbackLocale": null
+        "fallbackLocale": null,
+        "locale": "en",
+        "status": "available"
       }
     ]
   },
-  "regions": [
-    {
-      "id": "vvardenfell",
-      "title": {
-        "en": "Vvardenfell"
-      },
-      "kind": "exterior",
-      "status": "available"
+  "map": {
+    "projection": {
+      "cellSize": 8192,
+      "center": [
+        -16384,
+        40960
+      ],
+      "code": "TES3:WORLD",
+      "extent": [
+        -229376,
+        -155648,
+        196608,
+        237568
+      ],
+      "units": "world-units"
     },
-    {
-      "id": "solstheim",
-      "title": {
-        "en": "Solstheim"
-      },
-      "kind": "exterior",
-      "status": "available"
+    "tileGrid": {
+      "origin": [
+        -229376,
+        237568
+      ],
+      "resolutions": [
+        2048.0,
+        1024.0,
+        512.0,
+        256.0,
+        128.0,
+        64.0,
+        32.0,
+        16.0,
+        8.0
+      ],
+      "tileSize": 512
     }
-  ],
+  },
+  "mapKey": "original",
   "profile": {
-    "status": "confirmed",
     "contentFiles": [
       {
-        "name": "Morrowind.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": null,
-        "sha256": "5c3c8c2cbd20e25901b59b3ece33d36b7ef0e3d60ad8d11828bcc61a5ead1647",
         "loadOrder": 0,
-        "inclusion": "required",
-        "enabled": true
+        "name": "Morrowind.esm",
+        "sha256": "5c3c8c2cbd20e25901b59b3ece33d36b7ef0e3d60ad8d11828bcc61a5ead1647",
+        "version": null
       },
       {
-        "name": "Tribunal.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": null,
-        "sha256": "2ace511f23cc2a9ddd5f3aa59c7919789b9378cf4b17c8ae3375dd6b782f3f2b",
         "loadOrder": 1,
-        "inclusion": "required",
-        "enabled": true
+        "name": "Tribunal.esm",
+        "sha256": "2ace511f23cc2a9ddd5f3aa59c7919789b9378cf4b17c8ae3375dd6b782f3f2b",
+        "version": null
       },
       {
-        "name": "Bloodmoon.esm",
+        "enabled": true,
+        "inclusion": "required",
         "kind": "esm",
-        "version": null,
-        "sha256": "bd27090d0e6ad4c1bf1abc83f1a2dac56fcc82cae7bfe8263c413fb301801357",
         "loadOrder": 2,
-        "inclusion": "required",
-        "enabled": true
-      }
-    ],
-    "registeredArchives": [
-      {
-        "name": "Morrowind.bsa",
-        "sha256": "3dcd5e6bfa08245521a53374bf733ee5c920df49103898a15aa31144ad64cf48",
-        "order": 0,
-        "required": true,
-        "registered": true
-      },
-      {
-        "name": "Tribunal.bsa",
-        "sha256": "3901e7a146f7a64a4ae9534c80d5974f7ab15adf5c48c4561d9313c0f7831d69",
-        "order": 1,
-        "required": true,
-        "registered": true
-      },
-      {
-        "name": "Bloodmoon.bsa",
-        "sha256": "7c20956791400d958cb407f0b7c1c19ceaf46719df7eb724d0b450299360bd7c",
-        "order": 2,
-        "required": true,
-        "registered": true
+        "name": "Bloodmoon.esm",
+        "sha256": "bd27090d0e6ad4c1bf1abc83f1a2dac56fcc82cae7bfe8263c413fb301801357",
+        "version": null
       }
     ],
     "dataDirectories": [
@@ -113,71 +116,88 @@
     "modules": [
       {
         "id": "tribunal",
-        "status": "enabled",
         "notes": [
           "Tribunal records and assets are part of the fixed GOTY input profile."
-        ]
+        ],
+        "status": "enabled"
       },
       {
         "id": "bloodmoon",
-        "status": "enabled",
         "notes": [
           "Solstheim is rendered in the same exterior tile pyramid."
-        ]
-      }
-    ]
-  },
-  "map": {
-    "projection": {
-      "code": "TES3:WORLD",
-      "units": "world-units",
-      "cellSize": 8192,
-      "extent": [-229376, -155648, 196608, 237568],
-      "center": [-16384, 40960]
-    },
-    "tileGrid": {
-      "tileSize": 512,
-      "origin": [-229376, 237568],
-      "resolutions": [2048, 1024, 512, 256, 128, 64, 32, 16]
-    }
-  },
-  "artifacts": {
-    "locations": {
-      "url": "/datasets/generated/original-goty-hd/catalogs/6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1/locations.json",
-      "mediaType": "application/json",
-      "sha256": "2f1711b8eb7cea50a7f37fc3b3042ab188268c49bab2f356f1d452c286ca869b",
-      "bytes": 522768
-    },
-    "locales": [
-      {
-        "locale": "en",
-        "artifact": {
-          "url": "/datasets/generated/original-goty-hd/catalogs/6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1/locales/en.json",
-          "mediaType": "application/json",
-          "sha256": "5e75464dbf6db5c9a4f668ba7defc3306d14c9d120efb98a65a1767b0fa184df",
-          "bytes": 107432
-        }
+        ],
+        "status": "enabled"
       }
     ],
-    "tiles": {
-      "manifestUrl": "/datasets/metadata/original-goty-hd/aade4b98c2fb905fd2617871345292a638e3a4a25c6d036db7a3cc18bb2dd014/map-assets.json",
-      "sha256": "aee6af3f16a0fcd739d87702991b52a72d1022299dd038dab7f370c2ac4071e7"
-    },
-    "catalogAudit": {
-      "url": "/datasets/metadata/original-goty-hd/catalogs/6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1/catalog-audit.json",
-      "mediaType": "application/json",
-      "sha256": "46312ba10205a32b47cec07e7d609234646925a7c8ebe9ba0ecb6afb988ab207",
-      "bytes": 7907
-    }
+    "registeredArchives": [
+      {
+        "name": "Morrowind.bsa",
+        "order": 0,
+        "registered": true,
+        "required": true,
+        "sha256": "3dcd5e6bfa08245521a53374bf733ee5c920df49103898a15aa31144ad64cf48"
+      },
+      {
+        "name": "Tribunal.bsa",
+        "order": 1,
+        "registered": true,
+        "required": true,
+        "sha256": "3901e7a146f7a64a4ae9534c80d5974f7ab15adf5c48c4561d9313c0f7831d69"
+      },
+      {
+        "name": "Bloodmoon.bsa",
+        "order": 2,
+        "registered": true,
+        "required": true,
+        "sha256": "7c20956791400d958cb407f0b7c1c19ceaf46719df7eb724d0b450299360bd7c"
+      }
+    ],
+    "status": "confirmed"
   },
   "provenance": {
     "kind": "generated",
+    "knownIssues": [],
     "notes": [
-      "The isolated source profile contains only the pinned English Morrowind, Tribunal and Bloodmoon ESM/BSA files; mod data and loose assets are excluded fail-closed.",
-      "The sparse z0-z7 basemap is bound to stabilized inventory aade4b98c2fb905fd2617871345292a638e3a4a25c6d036db7a3cc18bb2dd014 and its passing quality report.",
-      "The deterministic English catalog contains 1,036 places and 1,205 entrances and is bound to inventory 6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1.",
-      "Generated game-derived tiles and catalogs remain local ignored artifacts; Git contains compact integrity metadata and audit evidence."
-    ],
-    "knownIssues": []
+      "OpenMW rendered the six pinned English GOTY inputs at 1024×1024 pixels per exterior cell.",
+      "The original GOTY catalog and its snapshot are unchanged for existing player records.",
+      "The sparse z0–z8 basemap passed the quality audit for inventory 69fc324dd4925ea46f75ad0229bca4f306e588c25ea5a36d914c9a5da2946f9f."
+    ]
+  },
+  "readiness": {
+    "blockers": [],
+    "exactProfile": true,
+    "status": "ready",
+    "warnings": []
+  },
+  "regions": [
+    {
+      "id": "vvardenfell",
+      "kind": "exterior",
+      "status": "available",
+      "title": {
+        "en": "Vvardenfell"
+      }
+    },
+    {
+      "id": "solstheim",
+      "kind": "exterior",
+      "status": "available",
+      "title": {
+        "en": "Solstheim"
+      }
+    }
+  ],
+  "release": {
+    "build": null,
+    "name": "Morrowind Game of the Year Edition",
+    "version": "1.6.1820"
+  },
+  "schemaVersion": 1,
+  "snapshotId": "original:goty:8b2690c0ce1c954e",
+  "summary": {
+    "en": "A high-detail Vvardenfell and Solstheim map rendered from the unmodified English base game and expansions."
+  },
+  "title": {
+    "en": "Morrowind Game of the Year — HD"
   }
 }

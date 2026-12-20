@@ -14,11 +14,12 @@ Map data, fonts, icons, manifests, and runtime artifacts are served from the sam
 
 `apps/web/public/datasets/index.json` lists prepared maps in this order:
 
-- `original-goty-hd`;
-- one active versioned Tamriel Rebuilt dataset;
-- one active versioned Project Cyrodiil dataset;
-- one active versioned Home of the Nords dataset;
-- one active versioned Lyithdonea dataset.
+1. Original GOTY HD (`original-goty-hd`)
+2. Tamriel Rebuilt
+3. Project Cyrodiil
+4. Home of the Nords
+5. Lyithdonea
+6. Sea of Destiny
 
 The index contains only identity, ordering, and the manifest URL. Each manifest defines:
 
@@ -62,13 +63,21 @@ map and its immutable artifacts.
 
 The `azurian-isles` map uses `config/az-release.json`, the shared province workflow,
 and an additional OAAB Data dependency. Its `az:` snapshots contain only
-`MD_Azurian Isles.esm` LAND and locations on that LAND. The contract accepts five
-maps; a Lyithdonea addition or update preserves every other active map. Its fifth
+`MD_Azurian Isles.esm` LAND and locations on that LAND. Updating Lyithdonea preserves every other active map. Its fifth
 landing choice opens the prepared Lyithdonea manifest.
+
+### Sea of Destiny
+
+The sixth map uses `config/sod-release.json` and the PMR 1.1c main file.
+The `sod:` snapshot includes only LAND from the Sea of Destiny ESP and places
+on those cells. The three GOTY masters supply dependencies. Keeping the map
+separate avoids mixing the mod's relocated islands with other landmasses.
 
 ## Basemap and catalog
 
-The basemap is a sparse lossless WebP pyramid, `z0…z7`, with a native tile size of `512×512`. The manifest declares a top-left XYZ grid and coverage, so coordinates outside that coverage do not generate unnecessary HTTP requests. Presentation is already baked into the output by the producer; the runtime must not alter color or alpha again.
+Each basemap is a sparse lossless WebP pyramid with 512×512 tiles at XYZ levels 0–8. OpenMW renders each exterior cell at 1024×1024, yielding four native tiles at level 8. The manifest declares a top-left XYZ grid and coverage, so coordinates outside that coverage do not generate unnecessary HTTP requests. The producer bakes in color and alpha.
+
+The view uses the same scale on every map. A shared link at z8 shows a 1.1× enlargement of z7. At z9 the viewer loads native XYZ level 8 with 1.1× magnification, preserving the previous center and framing with four times as many source pixels. The tile inventory identifies an imagery change independently of the catalog snapshot used by saved progress.
 
 The catalog merges TES3 records according to load-order semantics, including overrides and deletions. The runtime receives:
 
@@ -86,7 +95,7 @@ Generated artifacts are published into a directory named from their inventory ha
 
 Local activation is the final atomic operation in the release workflow. Until then, the active index and manifest continue to reference the previous complete dataset. A producer or gate failure leaves the active map unchanged.
 
-Prepared active WebP tiles stay outside Git and are distributed through immutable GitHub Releases. The schema-version-2 `config/dataset-releases.lock.json` pins all five maps to one product release, initially `v1.0.0`, with a short TAR asset name and hash for each map. Runtime JSON catalogs/locales, metadata, the transport lock and upload plan use regular Git. Game inputs and intermediate renderer outputs stay local. `pnpm datasets:stage` validates the complete active graph and lock, stages only reachable generated JSON plus the lock and `config/dataset-upload-plan.json`, and removes tracked generated WebP while preserving local files.
+Prepared active WebP tiles stay outside Git and are distributed through immutable GitHub Releases. The schema-version-2 `config/dataset-releases.lock.json` pins all active maps to one product release, with a short TAR asset name and hash for each map. Runtime JSON catalogs/locales, metadata, the transport lock and upload plan use regular Git. Game inputs and intermediate renderer outputs stay local. `pnpm datasets:stage` validates the complete active graph and lock, stages only reachable generated JSON plus the lock and `config/dataset-upload-plan.json`, and removes tracked generated WebP while preserving local files.
 
 `pnpm datasets:download` restores the complete map selection from the committed lock without resolving Latest. Each archive and tile is verified before a map is installed; unchanged complete maps and SHA-256 cache entries are reused. A new product bundle includes all maps while reusing unchanged TAR bytes. The transport version is independent of runtime dataset identities and does not itself change browser user-data binding.
 
@@ -97,7 +106,7 @@ Changes enter `main` through topic-branch PRs. CI validates the Git source bound
 
 The URL stores `dataset`, `region`, `x`, `y`, `z`, and the selected `place`. Input parameters are validated and canonicalized; Back/Forward restores meaningful navigation state without adding history entries for every pan or zoom.
 
-Entering a map from the landing page without an explicit camera uses `map.projection.center` from the manifest. Original and TR open at `z=3`; Cyrodiil, Home of the Nords and Lyithdonea open at `z=4`. The selected `tr-mainland` region opens at Old Ebonheart at `z=4`. Explicit valid `x/y/z` URL coordinates always take precedence over defaults or region focus.
+Entering a map from the landing page without an explicit camera uses `map.projection.center` from the manifest. Original and TR open at `z=3`; Cyrodiil, Home of the Nords, Lyithdonea and Sea of Destiny open at `z=4`. The selected `tr-mainland` region opens at Old Ebonheart at `z=4`. Explicit valid `x/y/z` URL coordinates always take precedence over defaults or region focus.
 
 Region, type, status, and zoom-tier filters apply to the full catalog. The results list appends DOM rows in batches as the user scrolls; search, facet counts, map markers, and the total number of matches use the full filtered set, not just the rendered batch.
 

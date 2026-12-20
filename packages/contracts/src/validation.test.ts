@@ -1,3 +1,8 @@
+/// <reference types="node" />
+
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import datasetIndexFixture from "../../../apps/web/public/datasets/index.json";
@@ -6,12 +11,15 @@ import poisonSongFixture from "../../../apps/web/public/datasets/manifests/poiso
 import cyrodiilFixture from "../../../apps/web/public/datasets/manifests/abecean-shores-26.09.json";
 import azurianFixture from "../../../apps/web/public/datasets/manifests/azurian-isles-0.3.1.json";
 import homeOfNordsFixture from "../../../apps/web/public/datasets/manifests/dragonstar-26.09.json";
+import seaOfDestinyFixture from "../../../apps/web/public/datasets/manifests/sea-of-destiny-1.1c.json";
+import releaseLock from "../../../config/dataset-releases.lock.json";
 import {
   ContractValidationError,
   getDatasetIndexValidationIssues,
   getDatasetManifestValidationIssues,
   parseDatasetIndex,
   parseDatasetManifest,
+  parseMapAssetsManifest,
 } from "./validation";
 
 const manifestsByDatasetId: Readonly<Record<string, unknown>> = {
@@ -20,28 +28,51 @@ const manifestsByDatasetId: Readonly<Record<string, unknown>> = {
   "abecean-shores-26.09": cyrodiilFixture,
   "dragonstar-26.09": homeOfNordsFixture,
   "azurian-isles-0.3.1": azurianFixture,
+  "sea-of-destiny-1.1c": seaOfDestinyFixture,
 };
 
 describe("public dataset fixtures", () => {
-  it("validates the index and all five referenced manifests", () => {
+  it("validates the index and all six referenced manifests", () => {
     const index = parseDatasetIndex(datasetIndexFixture);
 
-    expect(index.datasets).toHaveLength(5);
+    expect(index.datasets).toHaveLength(6);
     for (const entry of index.datasets) {
       const manifest = parseDatasetManifest(manifestsByDatasetId[entry.datasetId]);
       expect(manifest.datasetId).toBe(entry.datasetId);
       expect(entry.manifestUrl).toBe(`/datasets/manifests/${entry.datasetId}.json`);
       expect(manifest.map.projection.code).toBe("TES3:WORLD");
       expect(manifest.map.projection.cellSize).toBe(8192);
+      const locked = releaseLock.tileSets.find(({ datasetId }) => datasetId === entry.datasetId);
+      if (!locked) throw new Error(`Missing release lock for ${entry.datasetId}`);
+      const manifestUrl = `/datasets/metadata/${entry.datasetId}/${locked.inventorySha256}/map-assets.json`;
+      const bytes = readFileSync(resolve("apps/web/public", `.${manifestUrl}`));
+      expect(manifest.artifacts.tiles).toEqual({
+        manifestUrl,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      });
+      const assets = parseMapAssetsManifest(JSON.parse(bytes.toString("utf8")));
+      expect(assets.datasetId).toBe(entry.datasetId);
+      expect(assets.snapshotId).toBe(manifest.snapshotId);
+      expect(manifest.map.tileGrid.resolutions).toEqual([2048, 1024, 512, 256, 128, 64, 32, 16, 8]);
+      expect(assets.tilePyramids).toMatchObject([
+        {
+          id: locked.pyramidId,
+          minZoom: 0,
+          maxZoom: 8,
+          resolutions: manifest.map.tileGrid.resolutions,
+          integrity: {
+            inventorySha256: locked.inventorySha256,
+            tileCount: locked.parts.reduce((sum, part) => sum + part.tileCount, 0),
+          },
+        },
+      ]);
     }
   });
 
-  it("publishes Original HD with pinned basemap and English catalog artifacts", () => {
+  it("publishes Original HD with pinned English catalog artifacts", () => {
     const manifest = parseDatasetManifest(originalFixture);
     const catalogInventory =
       "6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1";
-    const basemapInventory =
-      "aade4b98c2fb905fd2617871345292a638e3a4a25c6d036db7a3cc18bb2dd014";
 
     expect(manifest.datasetId).toBe("original-goty-hd");
     expect(manifest.readiness).toMatchObject({
@@ -56,10 +87,6 @@ describe("public dataset fixtures", () => {
       locales: [{ locale: "en", status: "available", coverage: 1 }],
     });
     expect(manifest.provenance.kind).toBe("generated");
-    expect(manifest.artifacts.tiles).toEqual({
-      manifestUrl: `/datasets/metadata/original-goty-hd/${basemapInventory}/map-assets.json`,
-      sha256: "aee6af3f16a0fcd739d87702991b52a72d1022299dd038dab7f370c2ac4071e7",
-    });
     expect(manifest.artifacts.locations).toEqual({
       url: `/datasets/generated/original-goty-hd/catalogs/${catalogInventory}/locations.json`,
       mediaType: "application/json",
@@ -152,8 +179,6 @@ describe("public dataset fixtures", () => {
     const manifest = parseDatasetManifest(poisonSongFixture);
     const catalogInventory =
       "3acf616265926d55c254c961e256cc4ab71aaba23f4dc18d9d368813f0490d3a";
-    const basemapInventory =
-      "93758a5e645013821d99a7989d69f3e4aa39373e2c5cb4b97873da421c5052b2";
 
     expect(manifest.localization.locales.map(({ locale }) => locale)).toEqual(["en"]);
     expect(manifest.localization.locales[0]).toMatchObject({
@@ -169,10 +194,6 @@ describe("public dataset fixtures", () => {
       warnings: [],
     });
     expect(manifest.provenance.kind).toBe("generated");
-    expect(manifest.artifacts.tiles).toEqual({
-      manifestUrl: `/datasets/metadata/poison-song-26.08/${basemapInventory}/map-assets.json`,
-      sha256: "b6e8c18b3986b99267eab9f3509a331865e77da978b8652e99054f5c48003de9",
-    });
     expect(manifest.artifacts.locations).toEqual({
       url: `/datasets/generated/poison-song-26.08/catalogs/${catalogInventory}/locations.json`,
       mediaType: "application/json",

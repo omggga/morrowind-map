@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "datasetId": "poison-song-26.08",
   "mapKey": "tamriel-rebuilt",
+  "nativeZoom": 8,
   "title": {
     "en": "Tamriel Rebuilt 26.08 — Poison Song"
   },

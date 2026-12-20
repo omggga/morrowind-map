@@ -54,6 +54,7 @@ describe('MapTitlebar', () => {
     ['project-cyrodiil', 'https://www.nexusmods.com/morrowind/mods/44922'],
     ['home-of-nords', 'https://www.nexusmods.com/morrowind/mods/44921'],
     ['azurian-isles', 'https://www.nexusmods.com/morrowind/mods/43749'],
+    ['sea-of-destiny', 'https://www.nexusmods.com/morrowind/mods/51875'],
   ] as const)('shows navigation, the %s title, its mod link and optional header tools', (mapKey, modUrl) => {
     render(
       <MapTitlebar

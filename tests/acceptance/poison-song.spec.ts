@@ -1,15 +1,23 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import originalManifest from '../../apps/web/public/datasets/manifests/original-goty-hd.json' with { type: 'json' };
+import poisonSongManifest from '../../apps/web/public/datasets/manifests/poison-song-26.08.json' with { type: 'json' };
+import releaseLock from '../../config/dataset-releases.lock.json' with { type: 'json' };
 import {
   ANALYTICS_CONSENT_STORAGE_KEY,
   ANALYTICS_NOTICE_VERSION,
 } from '../../apps/web/src/analytics/googleAnalytics';
 
+function lockedInventory(id: string): string {
+  const locked = releaseLock.tileSets.find(({ datasetId }) => datasetId === id);
+  if (!locked) throw new Error(`Missing release lock for ${id}`);
+  return locked.inventorySha256;
+}
+
 const DATASET_ID = 'poison-song-26.08';
 const SNAPSHOT_ID = 'tr:poison-song-26.08:6964517551e0fcb0';
-const V4_INVENTORY =
-  '93758a5e645013821d99a7989d69f3e4aa39373e2c5cb4b97873da421c5052b2';
+const V4_INVENTORY = lockedInventory(DATASET_ID);
 const PLACE_ID = 'poison-song-26.08.place-014cd9c0ca05af58dc14';
 const PLACE_NAME = 'Pneuma Grove';
 const POISON_CAVE_ID = 'poison-song-26.08.place-ashfall-cavern';
@@ -23,8 +31,7 @@ const OLD_EBONHEART_ID = 'poison-song-26.08.place-old-ebonheart-fixture';
 const OLD_EBONHEART_NAME = 'Old Ebonheart';
 const ORIGINAL_CARD_NAME = 'Open map: Morrowind Game of the Year';
 const ORIGINAL_DATASET_ID = 'original-goty-hd';
-const ORIGINAL_INVENTORY =
-  'aade4b98c2fb905fd2617871345292a638e3a4a25c6d036db7a3cc18bb2dd014';
+const ORIGINAL_INVENTORY = lockedInventory(ORIGINAL_DATASET_ID);
 const ORIGINAL_CATALOG_INVENTORY =
   '6ea0c0a0272f6c8456a947c9dc36bac5116a9cd524cc4b351fdad867cf3e0df1';
 const ORIGINAL_SNAPSHOT_ID = 'original:goty:8b2690c0ce1c954e';
@@ -1548,9 +1555,14 @@ test('offline V4 workflow persists progress, notes and personal markers', async 
   await expect.poll(() => currentMapView(page)).toEqual({ x: 12288, y: -217088, zoom: 9 });
   await expect(page.getByRole('heading', { name: PLACE_NAME, exact: true })).toBeVisible();
   await expect.poll(() => hasPaintedBasemap(page)).toBe(true);
+  const nativeZoom = poisonSongManifest.map.tileGrid.resolutions.length - 1;
+  expect(probe.tileRequests.some((path) => path.includes(`/${V4_INVENTORY}/tiles/${nativeZoom}/`))).toBe(true);
   expect(probe.tileRequests.every((path) => {
     const tileZoom = /\/tiles\/(\d+)\//.exec(path)?.[1];
-    return tileZoom !== undefined && Number(tileZoom) <= 7;
+    const limit = path.includes(ORIGINAL_INVENTORY)
+      ? originalManifest.map.tileGrid.resolutions.length - 1
+      : nativeZoom;
+    return tileZoom !== undefined && Number(tileZoom) <= limit;
   })).toBe(true);
 
   expect(probe.externalRequests).toEqual([]);

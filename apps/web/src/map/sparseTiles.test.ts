@@ -86,7 +86,7 @@ function poisonSongCoverage(): TileCoverage {
 }
 
 describe('TES3 sparse tiles', () => {
-  it('uses the direct top-left XYZ orientation for the production z7 grid', () => {
+  it('uses the same top-left XYZ orientation for a z7 cell and its four z8 tiles', () => {
     const grid = createTes3TileGrid(poisonSongPyramid());
 
     expect(grid.getMinZoom()).toBe(0);
@@ -99,6 +99,14 @@ describe('TES3 sparse tiles', () => {
       -221_184,
       196_608,
     ]);
+    const pyramid = poisonSongPyramid();
+    const detailed = createTes3TileGrid({
+      ...pyramid, maxZoom: 8, resolutions: [...pyramid.resolutions, 8],
+    });
+    expect(detailed.getOrigin(8)).toEqual(grid.getOrigin(7));
+    expect(detailed.getResolution(8)).toBe(8);
+    expect(detailed.getTileCoordExtent([8, 0, 20])).toEqual([-229_376, 192_512, -225_280, 196_608]);
+    expect(detailed.getTileCoordExtent([8, 1, 21])).toEqual([-225_280, 188_416, -221_184, 192_512]);
   });
 
   it('normalizes resolutions to absolute OpenLayers zoom indices when minZoom is non-zero', () => {
